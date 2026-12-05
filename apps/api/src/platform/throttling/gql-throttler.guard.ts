@@ -33,7 +33,10 @@ export class GqlThrottlerGuard extends ThrottlerGuard {
   ): Promise<void> {
     if (!this.isGraphql(context)) return super.throwThrottlingException(context, detail);
     throw new GraphQLError('Too many requests, please retry later.', {
-      extensions: { code: TOO_MANY_REQUESTS, retryAfterSeconds: Math.ceil(detail.timeToBlockExpire) },
+      extensions: {
+        code: TOO_MANY_REQUESTS,
+        retryAfterSeconds: Math.ceil(detail.timeToBlockExpire),
+      },
     });
   }
 

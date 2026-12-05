@@ -1,0 +1,71 @@
+// Identity module: tenants, users, sessions (refresh tokens) and API keys.
+// Postgres schema "identity"; no other module reads these tables directly.
+
+enum Role {
+  SYSTEM_ADMIN
+  COMPANY_ADMIN
+  USER
+
+  @@schema("identity")
+}
+
+model Tenant {
+  id        String   @id @db.Uuid
+  name      String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  users     User[]
+
+  @@index([createdAt, id])
+  @@map("tenants")
+  @@schema("identity")
+}
+
+/// A SYSTEM_ADMIN has no tenant; everyone else has exactly one (CHECK constraint in the migration).
+model User {
+  id            String         @id @db.Uuid
+  tenantId      String?        @map("tenant_id") @db.Uuid
+  email         String         @unique
+  displayName   String         @map("display_name")
+  role          Role
+  passwordHash  String         @map("password_hash")
+  createdAt     DateTime       @map("created_at") @db.Timestamptz(3)
+  tenant        Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  refreshTokens RefreshToken[]
+  apiKeys       ApiKey[]
+
+  @@index([createdAt, id])
+  @@index([tenantId, createdAt, id])
+  @@map("users")
+  @@schema("identity")
+}
+
+model RefreshToken {
+  id        String    @id @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@map("refresh_tokens")
+  @@schema("identity")
+}
+
+model ApiKey {
+  id         String    @id @db.Uuid
+  ownerId    String    @map("owner_id") @db.Uuid
+  name       String
+  prefix     String    @unique
+  secretHash String    @map("secret_hash")
+  createdAt  DateTime  @map("created_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt, id])
+  @@map("api_keys")
+  @@schema("identity")
+}

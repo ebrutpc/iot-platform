@@ -1,0 +1,13 @@
+// Shared Prisma setup. Models live in one file per module (identity.prisma, ...).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../../src/platform/database/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["identity"]
+}

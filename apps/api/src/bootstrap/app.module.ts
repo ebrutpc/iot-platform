@@ -5,6 +5,11 @@ import { APP_CONFIG, type AppConfig } from '../shared/config/app-config.js';
 import { GraphqlPlatformModule } from '../platform/graphql/graphql-platform.module.js';
 import { HealthController } from '../platform/health/health.controller.js';
 import { GqlThrottlerGuard } from '../platform/throttling/gql-throttler.guard.js';
+import { AuthPlatformModule } from '../platform/auth/auth-platform.module.js';
+import { AuthGuard } from '../platform/auth/auth.guard.js';
+import { DatabaseModule } from '../platform/database/database.module.js';
+import { isStrictRateLimited } from '../platform/throttling/strict-rate-limit.js';
+import { IdentityModule } from '../modules/identity/index.js';
 
 /**
  * Composition root. Business modules are added here as they are built; this is
@@ -18,14 +23,30 @@ export class AppModule {
       global: true,
       imports: [
         ThrottlerModule.forRoot({
-          throttlers: [{ ttl: config.throttle.ttlMs, limit: config.throttle.limit }],
+          throttlers: [
+            { name: 'default', ttl: config.throttle.ttlMs, limit: config.throttle.limit },
+            // Extra limit for operations marked @StrictRateLimit() (login, token refresh).
+            {
+              name: 'strict',
+              ttl: config.throttle.ttlMs,
+              limit: config.auth.loginThrottleLimit,
+              skipIf: (context) => !isStrictRateLimited(context),
+            },
+          ],
         }),
         GraphqlPlatformModule,
+        AuthPlatformModule,
+        DatabaseModule,
+
+        // Business modules
+        IdentityModule,
       ],
       controllers: [HealthController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
+        // Guards run in this order: rate limit first (cheap), then authentication.
         { provide: APP_GUARD, useClass: GqlThrottlerGuard },
+        { provide: APP_GUARD, useClass: AuthGuard },
       ],
       exports: [APP_CONFIG],
     };

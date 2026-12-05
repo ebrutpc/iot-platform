@@ -8,3 +8,9 @@ allowBuilds:
   '@apollo/protobufjs': false
   '@swc/core': false # native binary ships via optionalDependencies
   '@parcel/watcher': false
+  argon2: false # loads its bundled prebuilt binary; no compile step needed
+  '@prisma/engines': true # downloads the migration engine used by `prisma migrate`
+  prisma: true
+  protobufjs: false
+  cpu-features: false # optional ssh2 speed-up (testcontainers), not needed
+  ssh2: false

@@ -13,12 +13,15 @@ module.exports = {
     {
       name: 'no-dev-deps-in-production-code',
       severity: 'error',
-      from: { path: '^src/', pathNot: '\\.spec\\.ts$' },
+      // Test code colocated in src: unit/integration specs, contract suites, in-memory fakes.
+      from: { path: '^src/', pathNot: ['\\.(int-)?spec\\.ts$', '\\.contract\\.ts$', '/testing/'] },
       to: { dependencyTypes: ['npm-dev'] },
     },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
+    // Generated Prisma client: not ours to lay out.
+    exclude: { path: '^src/platform/database/generated/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions,

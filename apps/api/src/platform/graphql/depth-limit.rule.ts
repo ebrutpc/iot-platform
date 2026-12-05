@@ -18,6 +18,7 @@ export const QUERY_TOO_DEEP = 'QUERY_TOO_DEEP';
  * Validation rule that rejects operations nested deeper than `maxDepth`
  * fields. Cheap protection against queries crafted to exhaust the server.
  * Fragment spreads are followed, so they cannot be used to hide depth.
+ * Introspection fields are not counted.
  */
 export function depthLimitRule(maxDepth: number) {
   return (context: ValidationContext): ASTVisitor => ({
@@ -46,6 +47,9 @@ function selectionDepth(
   for (const selection of selectionSet.selections) {
     let depth = 0;
     if (selection.kind === Kind.FIELD) {
+      // Introspection (__schema, __type, __typename) is governed by the
+      // `introspection` option, not by this rule: GraphiQL's schema query is ~15 deep.
+      if (selection.name.value.startsWith('__')) continue;
       depth = 1 + selectionDepth(selection.selectionSet, context, visitedFragments);
     } else if (selection.kind === Kind.INLINE_FRAGMENT) {
       depth = selectionDepth(selection.selectionSet, context, visitedFragments);

@@ -18,15 +18,42 @@ pnpm install
 docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
 
 # API
+cp apps/api/.env.example apps/api/.env            # then set JWT_SECRET and BOOTSTRAP_ADMIN_PASSWORD
+pnpm --filter @iot/api db:migrate                # apply database migrations
 pnpm --filter @iot/api start:dev                 # http://localhost:3000/graphql
 ```
+
+Sign in as the bootstrap admin and send the token with every request:
+
+```graphql
+mutation {
+  login(input: { email: "admin@iot.local", password: "<BOOTSTRAP_ADMIN_PASSWORD>" }) {
+    accessToken
+    refreshToken
+  }
+}
+```
+
+In GraphiQL, put `{"Authorization": "Bearer <accessToken>"}` in the Headers tab. Machine
+clients can use an API key instead (`createApiKey`, then the `x-api-key` header).
+
+## What is implemented
+
+| Area | Status |
+|---|---|
+| GraphQL API on `@nestjs/platform-node`, subscriptions over graphql-ws | done |
+| Errors: business errors map to `extensions.code`, internals never leak | done |
+| Identity: tenants, users, roles (SYSTEM_ADMIN / COMPANY_ADMIN / USER), tenant isolation | done |
+| Auth: JWT access tokens (verified locally by every module), rotating refresh tokens with reuse detection, API keys | done |
+| Rate limiting (stricter for login), query depth limit | done |
+| Devices, MQTT ingestion, Pulsar, TimescaleDB telemetry, heartbeat, realtime, audit | next phases |
 
 ## Checks
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | Unit tests (Vitest), including the architecture rules |
-| `pnpm test:e2e` | Boots the real app: health, GraphQL, depth limit, rate limiting, subscriptions |
+| `pnpm test` | Unit tests (Vitest): domain, use cases (in-memory adapters), architecture rules |
+| `pnpm test:e2e` | Integration + E2E against a throw-away TimescaleDB (Testcontainers, needs Docker) |
 | `pnpm lint` | ESLint (type-aware) |
 | `pnpm lint:arch` | dependency-cruiser: module boundaries and layering |
 | `pnpm typecheck` | TypeScript strict |
@@ -36,9 +63,14 @@ pnpm --filter @iot/api start:dev                 # http://localhost:3000/graphql
 ```
 apps/api/
   src/bootstrap/     composition root (which modules run in this process)
-  src/platform/      transport concerns: GraphQL, health, throttling
-  src/shared/        technical kernel, no business rules
+  src/platform/      transport concerns: GraphQL, auth guard, database client, health, throttling
+  src/shared/        technical kernel, no business rules (errors, auth contract, pagination, config)
   src/modules/       business modules (identity, device, ingestion, telemetry, realtime, audit)
+    <module>/domain          entities, value objects, policies (plain TypeScript)
+    <module>/application     use cases and the ports they need
+    <module>/infrastructure  adapters: Prisma repositories, hashing, token signing
+    <module>/presentation    GraphQL types and resolvers
+  prisma/            one schema file and one Postgres schema per module, SQL migrations
   architecture/      module-boundary rules + tests that prove they catch violations
 infra/               docker compose, Mosquitto config, TLS setup
 ```

@@ -7,6 +7,12 @@ import { configureApp } from './bootstrap/configure-app.js';
 import { loadConfig } from './shared/config/app-config.js';
 
 async function bootstrap(): Promise<void> {
+  // Local development reads apps/api/.env; deployments pass real environment variables.
+  try {
+    process.loadEnvFile();
+  } catch {
+    // no .env file: rely on the environment
+  }
   const config = loadConfig(process.env);
   const app = await NestFactory.create<NestNodeApplication>(
     AppModule.forRoot(config),

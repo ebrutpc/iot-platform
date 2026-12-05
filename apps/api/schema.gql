@@ -2,7 +2,143 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type ApiKey {
+  createdAt: DateTime!
+  id: ID!
+  name: String!
+
+  """Public part of the key, to recognise it in lists."""
+  prefix: String!
+  revokedAt: DateTime
+}
+
+type AuthPayload {
+  """Send as `Authorization: Bearer <token>`."""
+  accessToken: String!
+  accessTokenExpiresAt: DateTime!
+
+  """Single use: exchange it with `refreshToken` for a new pair."""
+  refreshToken: String!
+  refreshTokenExpiresAt: DateTime!
+}
+
+input CreateTenantInput {
+  name: String!
+}
+
+input CreateUserInput {
+  displayName: String!
+  email: String!
+  password: String!
+  role: Role!
+
+  """Defaults to the caller's tenant."""
+  tenantId: ID
+}
+
+type CreatedApiKey {
+  apiKey: ApiKey!
+
+  """Shown only once. Send as the `x-api-key` header."""
+  plaintext: String!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+type Mutation {
+  changeUserRole(id: ID!, role: Role!): User!
+  createApiKey(name: String!): CreatedApiKey!
+  createTenant(input: CreateTenantInput!): Tenant!
+  createUser(input: CreateUserInput!): User!
+
+  """Signs in with e-mail and password."""
+  login(input: LoginInput!): AuthPayload!
+
+  """Ends the session of a refresh token."""
+  logout(refreshToken: String!): Boolean!
+
+  """Exchanges a refresh token for a new token pair."""
+  refreshToken(refreshToken: String!): AuthPayload!
+  revokeApiKey(id: ID!): ApiKey!
+  updateUser(id: ID!, input: UpdateUserInput!): User!
+}
+
+type PageInfo {
+  """Pass as `after` to get the next page."""
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
 type Query {
+  """The caller's API keys (never their secrets)."""
+  apiKeys: [ApiKey!]!
+
+  """The signed-in user."""
+  me: User!
+
   """Returns "pong". Useful to check the GraphQL endpoint."""
   ping: String!
+  tenants(
+    after: String
+
+    """1-100"""
+    first: Int! = 20
+  ): TenantConnection!
+  user(id: ID!): User!
+  users(
+    after: String
+
+    """1-100"""
+    first: Int! = 20
+  ): UserConnection!
+}
+
+enum Role {
+  """Manages users and device access within one tenant."""
+  COMPANY_ADMIN
+
+  """Operates the platform across all tenants."""
+  SYSTEM_ADMIN
+
+  """Sees the devices they were given access to."""
+  USER
+}
+
+type Tenant {
+  createdAt: DateTime!
+  id: ID!
+  name: String!
+}
+
+type TenantConnection {
+  nodes: [Tenant!]!
+  pageInfo: PageInfo!
+}
+
+input UpdateUserInput {
+  displayName: String
+}
+
+type User {
+  createdAt: DateTime!
+  displayName: String!
+  email: String!
+  id: ID!
+  role: Role!
+
+  """null for system admins"""
+  tenantId: ID
+}
+
+type UserConnection {
+  nodes: [User!]!
+  pageInfo: PageInfo!
 }

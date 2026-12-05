@@ -2,5 +2,12 @@
   "extends": "./tsconfig.json",
   "compilerOptions": { "rootDir": "src", "types": ["node"] },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "test", "dist"]
+  "exclude": [
+    "src/**/*.spec.ts",
+    "src/**/*.int-spec.ts",
+    "src/**/*.contract.ts",
+    "src/**/testing/**",
+    "test",
+    "dist"
+  ]
 }

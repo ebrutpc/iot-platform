@@ -5,19 +5,52 @@ import { z } from 'zod';
  * that a misconfigured deployment fails fast with a readable message instead
  * of misbehaving at runtime.
  */
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
-  THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
-  THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
-  GRAPHQL_MAX_DEPTH: z.coerce.number().int().positive().default(8),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+    THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
+    THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
+    GRAPHQL_MAX_DEPTH: z.coerce.number().int().positive().default(8),
+
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+
+    JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+    LOGIN_THROTTLE_LIMIT: z.coerce.number().int().positive().default(5),
+
+    // Optional: creates the first SYSTEM_ADMIN at startup if it does not exist yet.
+    BOOTSTRAP_ADMIN_EMAIL: z.email().optional(),
+    BOOTSTRAP_ADMIN_PASSWORD: z.string().min(12).optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (Boolean(env.BOOTSTRAP_ADMIN_EMAIL) !== Boolean(env.BOOTSTRAP_ADMIN_PASSWORD)) {
+      const missing = env.BOOTSTRAP_ADMIN_EMAIL
+        ? 'BOOTSTRAP_ADMIN_PASSWORD'
+        : 'BOOTSTRAP_ADMIN_EMAIL';
+      ctx.addIssue({
+        code: 'custom',
+        path: [missing],
+        message: 'set both bootstrap admin variables or neither',
+      });
+    }
+  });
 
 export interface AppConfig {
   readonly nodeEnv: 'development' | 'test' | 'production';
   readonly port: number;
   readonly throttle: { readonly ttlMs: number; readonly limit: number };
   readonly graphql: { readonly introspection: boolean; readonly maxDepth: number };
+  readonly database: { readonly url: string };
+  readonly auth: {
+    readonly jwtSecret: string;
+    readonly accessTokenTtlSeconds: number;
+    readonly refreshTokenTtlDays: number;
+    /** Login attempts per client per throttle window. */
+    readonly loginThrottleLimit: number;
+  };
+  readonly bootstrapAdmin: { readonly email: string; readonly password: string } | null;
 }
 
 /** DI token for the validated configuration. */
@@ -44,5 +77,16 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     port: e.PORT,
     throttle: { ttlMs: e.THROTTLE_TTL_MS, limit: e.THROTTLE_LIMIT },
     graphql: { introspection: e.NODE_ENV !== 'production', maxDepth: e.GRAPHQL_MAX_DEPTH },
+    database: { url: e.DATABASE_URL },
+    auth: {
+      jwtSecret: e.JWT_SECRET,
+      accessTokenTtlSeconds: e.JWT_ACCESS_TTL_SECONDS,
+      refreshTokenTtlDays: e.REFRESH_TOKEN_TTL_DAYS,
+      loginThrottleLimit: e.LOGIN_THROTTLE_LIMIT,
+    },
+    bootstrapAdmin:
+      e.BOOTSTRAP_ADMIN_EMAIL && e.BOOTSTRAP_ADMIN_PASSWORD
+        ? { email: e.BOOTSTRAP_ADMIN_EMAIL, password: e.BOOTSTRAP_ADMIN_PASSWORD }
+        : null,
   };
 }

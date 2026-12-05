@@ -7,8 +7,14 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createTestApp } from './support/test-app.js';
 import { GraphqlPubSub } from '../src/platform/graphql/pubsub.js';
+import { Public } from '../src/platform/auth/auth.decorators.js';
 
-/** Test-only resolver: proves graphql-ws subscriptions work on the NodeAdapter. */
+/**
+ * Test-only resolver: proves graphql-ws subscriptions work on the NodeAdapter.
+ * Public on purpose: this checks the transport; authenticated subscriptions
+ * (token in connectionParams) are covered with the realtime module.
+ */
+@Public()
 @Resolver()
 class EchoResolver {
   constructor(private readonly pubSub: GraphqlPubSub) {}
@@ -36,7 +42,11 @@ describe('GraphQL subscriptions over graphql-ws (NodeAdapter)', () => {
     app = await createTestApp({}, [EchoTestModule]);
     await app.listen(0);
     const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
-    client = createClient({ url: `ws://127.0.0.1:${port}/graphql`, webSocketImpl: WebSocket, lazy: false });
+    client = createClient({
+      url: `ws://127.0.0.1:${port}/graphql`,
+      webSocketImpl: WebSocket,
+      lazy: false,
+    });
   });
 
   afterAll(async () => {
