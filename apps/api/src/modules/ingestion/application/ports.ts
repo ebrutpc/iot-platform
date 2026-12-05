@@ -1,3 +1,4 @@
+import type { DevicePresenceV1 } from '../../../contracts/device.v1.js';
 import type { TelemetryReceivedV1, TelemetryRejectedV1 } from '../../../contracts/telemetry.v1.js';
 
 /*
@@ -24,9 +25,10 @@ export interface DeviceDirectory {
 }
 
 /** Resolves once the event is durably stored by the event bus. */
-export interface TelemetryEventPublisher {
+export interface IngestionEventPublisher {
   publishReceived(event: TelemetryReceivedV1): Promise<void>;
   publishRejected(event: TelemetryRejectedV1): Promise<void>;
+  publishPresence(event: DevicePresenceV1): Promise<void>;
 }
 
 export interface Clock {
@@ -34,5 +36,5 @@ export interface Clock {
 }
 
 export const DEVICE_DIRECTORY = Symbol('DeviceDirectory');
-export const TELEMETRY_EVENT_PUBLISHER = Symbol('TelemetryEventPublisher');
+export const INGESTION_EVENT_PUBLISHER = Symbol('IngestionEventPublisher');
 export const INGESTION_CLOCK = Symbol('IngestionClock');

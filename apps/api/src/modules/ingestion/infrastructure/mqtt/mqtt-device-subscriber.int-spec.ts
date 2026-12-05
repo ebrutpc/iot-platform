@@ -8,8 +8,8 @@ import {
   startMosquitto,
 } from '../../../../../test/support/mosquitto.js';
 import type { InboundMessage } from '../../application/ports.js';
-import type { IngestionOutcome } from '../../application/use-cases/ingest-telemetry.js';
-import { MqttTelemetrySubscriber } from './mqtt-telemetry-subscriber.js';
+import type { IngestionOutcome } from '../../application/support/ingestion-outcome.js';
+import { MqttDeviceSubscriber } from './mqtt-device-subscriber.js';
 
 const INGESTION = { username: 'iot-backend', password: 'ingestion-test-pw' };
 const DEVICE = { username: 'temp_sensor_01', password: 'device-test-pw' };
@@ -32,17 +32,17 @@ function ingestion(
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 1000));
 
-describe('MqttTelemetrySubscriber (real Mosquitto)', () => {
+describe('MqttDeviceSubscriber (real Mosquitto)', () => {
   let broker: { container: StartedTestContainer; url: string };
   let device: MqttClient;
-  const running: MqttTelemetrySubscriber[] = [];
+  const running: MqttDeviceSubscriber[] = [];
   const sessions = new Set<string>();
 
   async function subscriber(
     ingest: ReturnType<typeof ingestion>,
     clientId = 'iot-ingestion-test',
-  ): Promise<MqttTelemetrySubscriber> {
-    const instance = new MqttTelemetrySubscriber(
+  ): Promise<MqttDeviceSubscriber> {
+    const instance = new MqttDeviceSubscriber(
       { url: broker.url, ...INGESTION, clientId, sessionExpirySeconds: 300, retryDelaysMs: [20] },
       ingest,
     );
@@ -139,14 +139,21 @@ describe('MqttTelemetrySubscriber (real Mosquitto)', () => {
     expect(b.calls.length).toBeGreaterThan(0);
   });
 
-  it('ignores topics other than telemetry', async () => {
+  it('receives telemetry, heartbeats and status messages, nothing else', async () => {
     const only = ingestion();
     await subscriber(only, 'iot-ingestion-filter');
 
-    await publish(device, 't/tenant-1/d/temp_sensor_01/heartbeat', '{}');
+    await publish(device, 't/tenant-1/d/temp_sensor_01/firmware', '{}');
+    await publish(device, 't/tenant-1/d/temp_sensor_01/heartbeat', '');
+    await publish(device, 't/tenant-1/d/temp_sensor_01/status', 'offline');
     await publish(device, TOPIC, '{"n":"t"}');
 
-    await vi.waitFor(() => expect(only.calls).toHaveLength(1));
-    expect(only.calls[0]?.topic).toBe(TOPIC);
+    await vi.waitFor(() => expect(only.calls).toHaveLength(3));
+    await settle();
+    expect(only.calls.map((c) => c.topic.split('/').pop())).toEqual([
+      'heartbeat',
+      'status',
+      'telemetry',
+    ]);
   });
 });

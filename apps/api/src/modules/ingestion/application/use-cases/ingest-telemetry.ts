@@ -1,36 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { parseTelemetryPayload, type TelemetryReading } from '../../domain/telemetry-payload.js';
-import { parseTelemetryTopic } from '../../domain/telemetry-topic.js';
+import { parseDeviceTopic } from '../../domain/device-topic.js';
 import {
-  accept,
   refuse,
   type Checked,
-  type Refused,
   type Rejection,
-  type RejectionReason,
 } from '../../domain/rejection.js';
 import type {
   Clock,
   DeviceDirectory,
   InboundMessage,
   KnownDevice,
-  TelemetryEventPublisher,
+  IngestionEventPublisher,
 } from '../ports.js';
-
-export type IngestionOutcome =
-  | { readonly status: 'accepted'; readonly eventId: string }
-  | {
-      readonly status: 'rejected';
-      readonly eventId: string;
-      readonly reason: RejectionReason;
-      readonly detail: string;
-    };
+import type { IngestionOutcome } from '../support/ingestion-outcome.js';
+import { resolveDevice } from '../support/resolve-device.js';
 
 /** How much of a refused payload the quarantine event keeps. */
 const QUARANTINED_PAYLOAD_CHARS = 1024;
-
-/** Device check; a refusal may already know the device (it is then named in the quarantine event). */
-type DeviceCheck = Checked<KnownDevice> | (Refused & { readonly device: KnownDevice });
 
 /**
  * Turns one MQTT message into one event: telemetry.raw.v1 when it is a valid
@@ -43,7 +30,7 @@ type DeviceCheck = Checked<KnownDevice> | (Refused & { readonly device: KnownDev
 export class IngestTelemetry {
   constructor(
     private readonly directory: DeviceDirectory,
-    private readonly publisher: TelemetryEventPublisher,
+    private readonly publisher: IngestionEventPublisher,
     private readonly clock: Clock,
   ) {}
 
@@ -51,15 +38,15 @@ export class IngestTelemetry {
     const eventId = randomUUID();
     const receivedAt = this.clock.now();
 
-    const source = parseTelemetryTopic(message.topic);
-    if (!source) {
+    const source = parseDeviceTopic(message.topic);
+    if (source?.channel !== 'telemetry') {
       return this.reject(message, eventId, receivedAt, null, {
         reason: 'INVALID_TOPIC',
         detail: `unexpected topic ${message.topic}`,
       });
     }
 
-    const device = await this.resolveDevice(source.tenantId, source.sensorId);
+    const device = await resolveDevice(this.directory, source);
     if (!device.ok) {
       const known = 'device' in device ? device.device : null;
       return this.reject(message, eventId, receivedAt, known, device.rejection);
@@ -81,24 +68,6 @@ export class IngestTelemetry {
       humidity: reading.value.humidity,
     });
     return { status: 'accepted', eventId };
-  }
-
-  /** The device must exist, be active and publish under its own tenant. */
-  private async resolveDevice(tenantId: string, sensorId: string): Promise<DeviceCheck> {
-    const device = await this.directory.findBySensorId(sensorId);
-    if (!device) {
-      return refuse('UNKNOWN_DEVICE', `no device with sensor id ${sensorId}`);
-    }
-    if (device.tenantId !== tenantId) {
-      return {
-        ...refuse('TENANT_MISMATCH', `device does not belong to tenant ${tenantId}`),
-        device,
-      };
-    }
-    if (!device.active) {
-      return { ...refuse('DEVICE_INACTIVE', 'device is deactivated'), device };
-    }
-    return accept(device);
   }
 
   private readPayload(payload: Uint8Array, sensorId: string, now: Date): Checked<TelemetryReading> {

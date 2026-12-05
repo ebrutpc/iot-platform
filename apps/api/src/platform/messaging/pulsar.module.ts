@@ -1,9 +1,12 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import Pulsar from 'pulsar-client';
 import { APP_CONFIG, type AppConfig } from '../../shared/config/app-config.js';
+import { PulsarPublisher } from './pulsar-publisher.js';
 
 /** DI token for the process-wide Pulsar client (one connection pool per process). */
 export const PULSAR_CLIENT = Symbol('PulsarClient');
+/** DI token for the shared PulsarPublisher (one producer per topic per process). */
+export const PULSAR_PUBLISHER = Symbol('PulsarPublisher');
 
 // Pulsar C++ client log levels (pulsar-client's LogLevel enum).
 const WARN = 2;
@@ -35,8 +38,14 @@ export function createPulsarClient(url: string, logger = new Logger('Pulsar')): 
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => createPulsarClient(config.pulsar.url),
     },
+    {
+      provide: PULSAR_PUBLISHER,
+      inject: [PULSAR_CLIENT, APP_CONFIG],
+      useFactory: (client: Pulsar.Client, config: AppConfig) =>
+        new PulsarPublisher(client, config.pulsar.namespace),
+    },
   ],
-  exports: [PULSAR_CLIENT],
+  exports: [PULSAR_CLIENT, PULSAR_PUBLISHER],
 })
 export class PulsarModule implements OnApplicationShutdown {
   constructor(@Inject(PULSAR_CLIENT) private readonly client: Pulsar.Client) {}
@@ -45,9 +54,4 @@ export class PulsarModule implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> {
     await this.client.close();
   }
-}
-
-/** Full topic name: persistent://<tenant>/<namespace>/<name>. */
-export function pulsarTopic(namespace: string, name: string): string {
-  return `persistent://${namespace}/${name}`;
 }

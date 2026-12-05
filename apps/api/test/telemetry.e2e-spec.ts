@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { MqttClient } from 'mqtt';
 import request from 'supertest';
 import { inject } from 'vitest';
-import { MqttTelemetrySubscriber } from '../src/modules/ingestion/infrastructure/mqtt/mqtt-telemetry-subscriber.js';
+import { MqttDeviceSubscriber } from '../src/modules/ingestion/infrastructure/mqtt/mqtt-device-subscriber.js';
 import { READINGS_CONSUMER } from '../src/modules/telemetry/telemetry.module.js';
 import type { PulsarConsumer } from '../src/platform/messaging/pulsar-consumer.js';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
@@ -95,7 +95,7 @@ describe('Telemetry: MQTT → ingestion → Pulsar → TimescaleDB → GraphQL',
       MQTT_INGESTION_CLIENT_ID: 'iot-ingestion-telemetry-e2e',
       PULSAR_URL: pulsarUrl,
     });
-    await app.get(MqttTelemetrySubscriber).whenSubscribed();
+    await app.get(MqttDeviceSubscriber).whenSubscribed();
     await app.get<PulsarConsumer>(READINGS_CONSUMER).whenStarted();
 
     token = (

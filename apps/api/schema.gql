@@ -22,6 +22,13 @@ type AuthPayload {
   refreshTokenExpiresAt: DateTime!
 }
 
+"""UNKNOWN until the device is first heard from."""
+enum ConnectivityStatus {
+  OFFLINE
+  ONLINE
+  UNKNOWN
+}
+
 input CreateTenantInput {
   name: String!
 }
@@ -49,6 +56,8 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 scalar DateTime
 
 type Device {
+  """Whether the device is reachable."""
+  connectivity: DeviceConnectivity!
   createdAt: DateTime!
   credentialsIssuedAt: DateTime
   deactivatedAt: DateTime
@@ -78,6 +87,15 @@ type Device {
 type DeviceConnection {
   nodes: [Device!]!
   pageInfo: PageInfo!
+}
+
+type DeviceConnectivity {
+  """When the status last changed."""
+  changedAt: DateTime
+
+  """Last heartbeat or message."""
+  lastSeenAt: DateTime
+  status: ConnectivityStatus!
 }
 
 type DeviceCredentials {

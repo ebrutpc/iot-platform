@@ -35,7 +35,21 @@ describe('loadConfig', () => {
         publicUrl: 'mqtts://localhost:8883',
       },
       pulsar: { url: 'pulsar://localhost:6650', namespace: 'public/default' },
+      connectivity: { offlineAfterMs: 90_000, sweepIntervalMs: 15_000 },
     });
+  });
+
+  it('reads when a silent device counts as offline and how often that is checked', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      DEVICE_OFFLINE_AFTER_SECONDS: '60',
+      DEVICE_OFFLINE_SWEEP_SECONDS: '5',
+    });
+
+    expect(config.connectivity).toEqual({ offlineAfterMs: 60_000, sweepIntervalMs: 5_000 });
+    expect(() => loadConfig({ ...REQUIRED, DEVICE_OFFLINE_AFTER_SECONDS: '0' })).toThrow(
+      /DEVICE_OFFLINE_AFTER_SECONDS/,
+    );
   });
 
   it('reads the broker settings; devices get the public URL', () => {

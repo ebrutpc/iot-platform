@@ -1,14 +1,16 @@
 import { Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import mqtt, { type MqttClient } from 'mqtt';
 import type { InboundMessage } from '../../application/ports.js';
-import type { IngestionOutcome } from '../../application/use-cases/ingest-telemetry.js';
+import type { MessageIngestion } from './device-message-router.js';
 import { retryUntilStopped } from '../../../../shared/resilience/retry.js';
 
 /**
- * Shared subscription: every ingestion instance joins the group "ingestion"
+ * Shared subscriptions: every ingestion instance joins the group "ingestion"
  * and the broker hands each message to one of them (horizontal scaling).
  */
-export const TELEMETRY_SUBSCRIPTION = '$share/ingestion/t/+/d/+/telemetry';
+export const DEVICE_SUBSCRIPTIONS = ['telemetry', 'heartbeat', 'status'].map(
+  (channel) => `$share/ingestion/t/+/d/+/${channel}`,
+);
 
 export interface MqttSubscriberOptions {
   readonly url: string;
@@ -26,12 +28,8 @@ export interface MqttSubscriberOptions {
   readonly retryDelaysMs?: readonly [number, ...number[]];
 }
 
-export interface TelemetryIngestion {
-  execute(message: InboundMessage): Promise<IngestionOutcome>;
-}
-
 /**
- * MQTT entry point of the platform. Receives device telemetry (QoS 1) and
+ * MQTT entry point of the platform. Receives device messages (QoS 1) and
  * acknowledges a message only after ingestion has forwarded it to the event
  * bus. Until then the broker keeps it, also across restarts (persistent
  * session), so a crash or a Pulsar outage delays data but does not lose it.
@@ -40,7 +38,7 @@ export interface TelemetryIngestion {
  * acknowledgement is pending; a slow or failing event bus therefore slows
  * intake down (backpressure) instead of piling messages up in memory.
  */
-export class MqttTelemetrySubscriber implements OnApplicationBootstrap, OnModuleDestroy {
+export class MqttDeviceSubscriber implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Ingestion');
   private readonly stopping = new AbortController();
   private client: MqttClient | null = null;
@@ -48,7 +46,7 @@ export class MqttTelemetrySubscriber implements OnApplicationBootstrap, OnModule
 
   constructor(
     private readonly options: MqttSubscriberOptions,
-    private readonly ingestion: TelemetryIngestion,
+    private readonly ingestion: MessageIngestion,
   ) {}
 
   /** Connects in the background: the API starts even when the broker is not reachable yet. */
@@ -94,7 +92,7 @@ export class MqttTelemetrySubscriber implements OnApplicationBootstrap, OnModule
     client.on('error', (error) => this.logger.warn(`MQTT: ${error.message}`));
     return new Promise((resolve, reject) => {
       client.on('connect', () => {
-        client.subscribe(TELEMETRY_SUBSCRIPTION, { qos: 1 }, (error, granted) => {
+        client.subscribe(DEVICE_SUBSCRIPTIONS, { qos: 1 }, (error, granted) => {
           const refused = granted?.find((g) => g.qos > 1);
           if (error || refused) {
             const reason = error?.message ?? `subscription refused (reason ${refused?.qos})`;
@@ -102,7 +100,7 @@ export class MqttTelemetrySubscriber implements OnApplicationBootstrap, OnModule
             reject(new Error(reason));
             return;
           }
-          this.logger.log(`Subscribed to ${TELEMETRY_SUBSCRIPTION}`);
+          this.logger.log(`Subscribed to ${DEVICE_SUBSCRIPTIONS.join(', ')}`);
           resolve();
         });
       });

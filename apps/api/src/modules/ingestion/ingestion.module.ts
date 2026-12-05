@@ -1,31 +1,35 @@
 import { Module } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
-import type Pulsar from 'pulsar-client';
 import { provideClass } from '../../platform/di/provide-class.js';
-import { PULSAR_CLIENT } from '../../platform/messaging/pulsar.module.js';
+import type { PulsarPublisher } from '../../platform/messaging/pulsar-publisher.js';
+import { PULSAR_PUBLISHER } from '../../platform/messaging/pulsar.module.js';
 import { APP_CONFIG, type AppConfig } from '../../shared/config/app-config.js';
 import { DeviceFacade, DeviceModule } from '../device/index.js';
 import {
   DEVICE_DIRECTORY,
   INGESTION_CLOCK,
-  TELEMETRY_EVENT_PUBLISHER,
+  INGESTION_EVENT_PUBLISHER,
 } from './application/ports.js';
+import { IngestPresence } from './application/use-cases/ingest-presence.js';
 import { IngestTelemetry } from './application/use-cases/ingest-telemetry.js';
 import { CachedDeviceDirectory } from './infrastructure/cached-device-directory.js';
-import { MqttTelemetrySubscriber } from './infrastructure/mqtt/mqtt-telemetry-subscriber.js';
-import { PulsarTelemetryPublisher } from './infrastructure/pulsar/pulsar-telemetry-publisher.js';
+import { DeviceMessageRouter } from './infrastructure/mqtt/device-message-router.js';
+import { MqttDeviceSubscriber } from './infrastructure/mqtt/mqtt-device-subscriber.js';
+import { PulsarIngestionPublisher } from './infrastructure/pulsar/pulsar-ingestion-publisher.js';
 
 /**
- * Ingestion: the platform's only MQTT entry point. Device telemetry is
- * validated, attributed to its device and tenant, and forwarded to Pulsar
- * (telemetry.raw.v1, or telemetry.invalid.v1 with the reason). It stores
- * nothing itself, so it scales out by just running more instances.
+ * Ingestion: the platform's only MQTT entry point. Device messages are
+ * validated, attributed to their device and tenant, and forwarded to Pulsar:
+ * readings to telemetry.raw.v1 (or telemetry.invalid.v1 with the reason),
+ * heartbeats and last wills to device.presence.v1. It stores nothing itself,
+ * so it scales out by just running more instances.
  */
 @Module({
   imports: [DeviceModule],
   providers: [
-    provideClass(IngestTelemetry, [DEVICE_DIRECTORY, TELEMETRY_EVENT_PUBLISHER, INGESTION_CLOCK]),
+    provideClass(IngestTelemetry, [DEVICE_DIRECTORY, INGESTION_EVENT_PUBLISHER, INGESTION_CLOCK]),
+    provideClass(IngestPresence, [DEVICE_DIRECTORY, INGESTION_EVENT_PUBLISHER, INGESTION_CLOCK]),
     {
       provide: DEVICE_DIRECTORY,
       inject: [DeviceFacade],
@@ -33,17 +37,16 @@ import { PulsarTelemetryPublisher } from './infrastructure/pulsar/pulsar-telemet
         new CachedDeviceDirectory(devices, { ttlMs: 30_000, maxEntries: 10_000 }),
     },
     {
-      provide: TELEMETRY_EVENT_PUBLISHER,
-      inject: [PULSAR_CLIENT, APP_CONFIG],
-      useFactory: (client: Pulsar.Client, config: AppConfig) =>
-        new PulsarTelemetryPublisher(client, config.pulsar.namespace),
+      provide: INGESTION_EVENT_PUBLISHER,
+      inject: [PULSAR_PUBLISHER],
+      useFactory: (pulsar: PulsarPublisher) => new PulsarIngestionPublisher(pulsar),
     },
     { provide: INGESTION_CLOCK, useValue: { now: () => new Date() } },
     {
-      provide: MqttTelemetrySubscriber,
-      inject: [APP_CONFIG, IngestTelemetry],
-      useFactory: (config: AppConfig, ingest: IngestTelemetry) =>
-        new MqttTelemetrySubscriber(
+      provide: MqttDeviceSubscriber,
+      inject: [APP_CONFIG, IngestTelemetry, IngestPresence],
+      useFactory: (config: AppConfig, telemetry: IngestTelemetry, presence: IngestPresence) =>
+        new MqttDeviceSubscriber(
           {
             url: config.mqtt.url,
             username: config.mqtt.ingestion.username,
@@ -52,7 +55,7 @@ import { PulsarTelemetryPublisher } from './infrastructure/pulsar/pulsar-telemet
             sessionExpirySeconds: config.mqtt.ingestion.sessionExpirySeconds,
             ...(config.mqtt.caFile && { ca: readFileSync(config.mqtt.caFile) }),
           },
-          ingest,
+          new DeviceMessageRouter(telemetry, presence),
         ),
     },
   ],

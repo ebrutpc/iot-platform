@@ -51,7 +51,8 @@ clients can use an API key instead (`createApiKey`, then the `x-api-key` header)
 | Devices: registry, per-device MQTT credentials (Mosquitto Dynamic Security: a device may publish only to `t/<tenant>/d/<sensor>/#`), user → device access | done |
 | Ingestion: MQTT (shared subscription) → validation → Pulsar `telemetry.raw.v1`; refused messages go to `telemetry.invalid.v1` with the reason; at-least-once (acknowledged on MQTT only after Pulsar stored the event) | done |
 | Telemetry: Pulsar consumer (Key_Shared, nack → redelivery → dead letter topic) stores readings in a TimescaleDB hypertable, idempotently (primary key device + measurement time); `Device.readings(from, to, bucket)` raw or averaged per minute/hour/day | done |
-| Heartbeat and connectivity, realtime subscriptions, audit | next phases |
+| Connectivity: heartbeats and last will (`device.presence.v1`) drive ONLINE / OFFLINE per device; a sweep marks silent devices OFFLINE; changes are saved together with their `device.connectivity-changed.v1` event (transactional outbox, optimistic concurrency); `Device.connectivity` | done |
+| Realtime subscriptions, audit | next phases |
 
 ### Connecting a device
 
@@ -88,6 +89,20 @@ query {
 ```
 
 A window is at most 31 days and returns at most 10,000 points (use a larger bucket otherwise).
+
+### Connectivity
+
+A device sends a heartbeat (any payload) to `t/<tenantId>/d/<sensor>/heartbeat` and registers
+a last will on `.../status` with payload `offline` (plain or `{"status":"offline"}`), so the
+broker reports a dropped connection at once. A device silent for `DEVICE_OFFLINE_AFTER_SECONDS`
+(default 90; checked every `DEVICE_OFFLINE_SWEEP_SECONDS`, default 15) counts as offline.
+
+```graphql
+query { device(id: "<id>") { connectivity { status lastSeenAt changedAt } } }
+```
+
+Each real change (not every heartbeat) is published to `device.connectivity-changed.v1`
+(key: device id) with its reason: `HEARTBEAT`, `DISCONNECTED` or `TIMEOUT`.
 
 ## Checks
 

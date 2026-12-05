@@ -1,6 +1,7 @@
 import { Field, ID, InputType, ObjectType, registerEnumType } from '@nestjs/graphql';
 import { Paginated } from '../../../../platform/graphql/pagination.js';
 import { type IssuedDeviceCredentials } from '../../application/use-cases/issue-device-credentials.js';
+import type { ConnectivityStatus } from '../../domain/device-connectivity.js';
 import type { Device, DeviceStatus } from '../../domain/device.js';
 
 /*
@@ -10,6 +11,25 @@ import type { Device, DeviceStatus } from '../../domain/device.js';
 
 export const DeviceStatusEnum = { ACTIVE: 'ACTIVE', DEACTIVATED: 'DEACTIVATED' } as const;
 registerEnumType(DeviceStatusEnum, { name: 'DeviceStatus' });
+
+export const ConnectivityStatusEnum = {
+  UNKNOWN: 'UNKNOWN',
+  ONLINE: 'ONLINE',
+  OFFLINE: 'OFFLINE',
+} as const;
+registerEnumType(ConnectivityStatusEnum, {
+  name: 'ConnectivityStatus',
+  description: 'UNKNOWN until the device is first heard from.',
+});
+
+@ObjectType('DeviceConnectivity')
+export class DeviceConnectivityType {
+  @Field(() => ConnectivityStatusEnum) status: ConnectivityStatus;
+  @Field(() => Date, { nullable: true, description: 'Last heartbeat or message.' })
+  lastSeenAt: Date | null;
+  @Field(() => Date, { nullable: true, description: 'When the status last changed.' })
+  changedAt: Date | null;
+}
 
 @ObjectType('Device')
 export class DeviceType {

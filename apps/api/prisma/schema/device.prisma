@@ -21,6 +21,7 @@ model Device {
   credentialsIssuedAt DateTime?          @map("credentials_issued_at") @db.Timestamptz(3)
   deactivatedAt       DateTime?          @map("deactivated_at") @db.Timestamptz(3)
   permissions         DevicePermission[]
+  connectivity        DeviceConnectivity?
 
   @@index([createdAt, id])
   @@index([tenantId, createdAt, id])
@@ -37,5 +38,43 @@ model DevicePermission {
   @@id([deviceId, userId])
   @@index([userId])
   @@map("device_permissions")
+  @@schema("device")
+}
+
+enum ConnectivityStatus {
+  UNKNOWN
+  ONLINE
+  OFFLINE
+
+  @@schema("device")
+}
+
+/// Whether a device is reachable. Its own table: it changes with every
+/// heartbeat, the registry row rarely.
+model DeviceConnectivity {
+  deviceId   String             @id @map("device_id") @db.Uuid
+  tenantId   String             @map("tenant_id") @db.Uuid
+  status     ConnectivityStatus
+  lastSeenAt DateTime?          @map("last_seen_at") @db.Timestamptz(3)
+  changedAt  DateTime?          @map("changed_at") @db.Timestamptz(3)
+  /// Optimistic concurrency: a save succeeds only if nobody saved in between.
+  version    Int
+  device     Device             @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  /// The offline sweep: ONLINE devices silent for too long.
+  @@index([status, lastSeenAt])
+  @@map("connectivity")
+  @@schema("device")
+}
+
+/// Transactional outbox of the device module (see platform/messaging/outbox).
+model DeviceOutbox {
+  seq       BigInt   @id @default(autoincrement())
+  topic     String
+  key       String
+  event     Json
+  eventTime DateTime @map("event_time") @db.Timestamptz(3)
+
+  @@map("outbox")
   @@schema("device")
 }

@@ -1,4 +1,4 @@
-import mqtt, { type MqttClient } from 'mqtt';
+import mqtt, { type IClientOptions, type MqttClient } from 'mqtt';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 
 export const BROKER_ADMIN = { username: 'iot-provisioner', password: 'provisioner-test-pw' };
@@ -35,6 +35,7 @@ export function connectDevice(
   url: string,
   username: string,
   password: string,
+  options: Pick<IClientOptions, 'will'> = {},
 ): Promise<MqttClient> {
   return new Promise((resolve, reject) => {
     const client = mqtt.connect(url, {
@@ -44,6 +45,7 @@ export function connectDevice(
       protocolVersion: 5,
       reconnectPeriod: 0,
       connectTimeout: 3000,
+      ...options,
     });
     client.once('connect', () => resolve(client));
     client.once('error', (error) => {

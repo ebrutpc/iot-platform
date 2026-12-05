@@ -46,6 +46,11 @@ const envSchema = z
       .string()
       .regex(/^[\w.-]+\/[\w.-]+$/, 'must be <tenant>/<namespace>')
       .default('public/default'),
+
+    // Device connectivity: a device silent this long counts as offline (heartbeats come
+    // more often than that); the sweep that checks for such devices runs this often.
+    DEVICE_OFFLINE_AFTER_SECONDS: z.coerce.number().int().positive().default(90),
+    DEVICE_OFFLINE_SWEEP_SECONDS: z.coerce.number().int().positive().default(15),
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.BOOTSTRAP_ADMIN_EMAIL) !== Boolean(env.BOOTSTRAP_ADMIN_PASSWORD)) {
@@ -89,6 +94,7 @@ export interface AppConfig {
     readonly publicUrl: string;
   };
   readonly pulsar: { readonly url: string; readonly namespace: string };
+  readonly connectivity: { readonly offlineAfterMs: number; readonly sweepIntervalMs: number };
 }
 
 /** DI token for the validated configuration. */
@@ -139,5 +145,9 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       publicUrl: e.MQTT_PUBLIC_URL ?? e.MQTT_URL,
     },
     pulsar: { url: e.PULSAR_URL, namespace: e.PULSAR_NAMESPACE },
+    connectivity: {
+      offlineAfterMs: e.DEVICE_OFFLINE_AFTER_SECONDS * 1000,
+      sweepIntervalMs: e.DEVICE_OFFLINE_SWEEP_SECONDS * 1000,
+    },
   };
 }

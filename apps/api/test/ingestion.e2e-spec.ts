@@ -3,7 +3,7 @@ import type { MqttClient } from 'mqtt';
 import type Pulsar from 'pulsar-client';
 import request from 'supertest';
 import { inject } from 'vitest';
-import { MqttTelemetrySubscriber } from '../src/modules/ingestion/infrastructure/mqtt/mqtt-telemetry-subscriber.js';
+import { MqttDeviceSubscriber } from '../src/modules/ingestion/infrastructure/mqtt/mqtt-device-subscriber.js';
 import { PrismaService } from '../src/platform/database/prisma.service.js';
 import {
   addBrokerClient,
@@ -68,7 +68,7 @@ describe('Telemetry ingestion: MQTT → validation → Pulsar (real broker, bus 
       MQTT_INGESTION_CLIENT_ID: 'iot-ingestion-e2e',
       PULSAR_URL: pulsarUrl,
     });
-    await app.get(MqttTelemetrySubscriber).whenSubscribed();
+    await app.get(MqttDeviceSubscriber).whenSubscribed();
 
     token = (
       await gql('mutation ($i: LoginInput!) { login(input: $i) { accessToken } }', { i: ROOT })

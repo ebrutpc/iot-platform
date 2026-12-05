@@ -1,5 +1,6 @@
 import type { Page, PageRequest } from '../../../shared/pagination/page.js';
 import type { DeviceListScope } from '../domain/device-access.policy.js';
+import type { DeviceConnectivity } from '../domain/device-connectivity.js';
 import type { Device } from '../domain/device.js';
 
 /*
@@ -46,8 +47,28 @@ export interface DeviceSettings {
   mqttPublicUrl: string;
 }
 
+export interface ConnectivityRepository {
+  find(deviceId: string): Promise<DeviceConnectivity | null>;
+  /** ONLINE devices last seen before `cutoff` (candidates for a timeout), oldest first. */
+  findOnlineSilentSince(cutoff: Date, limit: number): Promise<DeviceConnectivity[]>;
+  /**
+   * Saves the state and, in the same transaction, its pending changes into the
+   * outbox (Transactional Outbox: no change without its event, no event
+   * without its change). Throws ConcurrencyConflictError if it was saved by
+   * someone else since it was loaded.
+   */
+  save(connectivity: DeviceConnectivity): Promise<void>;
+}
+
+export interface ConnectivitySettings {
+  /** A device that sent nothing for this long is considered offline. */
+  offlineAfterMs: number;
+}
+
 export const DEVICE_REPOSITORY = Symbol('DeviceRepository');
 export const BROKER_CREDENTIALS = Symbol('BrokerCredentials');
 export const IDENTITY_LOOKUP = Symbol('IdentityLookup');
 export const DEVICE_CLOCK = Symbol('DeviceClock');
 export const DEVICE_SETTINGS = Symbol('DeviceSettings');
+export const CONNECTIVITY_REPOSITORY = Symbol('ConnectivityRepository');
+export const CONNECTIVITY_SETTINGS = Symbol('ConnectivitySettings');
