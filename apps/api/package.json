@@ -1,0 +1,51 @@
+{
+  "name": "@iot/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "start:dev": "nest start --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cov": "vitest run --coverage",
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "lint": "eslint src test architecture",
+    "lint:arch": "depcruise src --config .dependency-cruiser.cjs"
+  },
+  "dependencies": {
+    "@apollo/server": "5.5.4",
+    "@as-integrations/express5": "1.1.2",
+    "@nestjs/apollo": "14.2.2",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/graphql": "14.2.2",
+    "@nestjs/platform-node": "12.6.3",
+    "@nestjs/throttler": "6.8.0",
+    "graphql": "16.15.0",
+    "graphql-subscriptions": "3.1.0",
+    "graphql-ws": "6.4.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "ws": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@nestjs/cli": "12.0.15",
+    "@nestjs/testing": "12.6.3",
+    "@types/node": "22.20.7",
+    "@types/supertest": "7.2.1",
+    "@types/ws": "8.18.2",
+    "@vitest/coverage-v8": "4.1.12",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "9.39.5",
+    "supertest": "7.3.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.1",
+    "vitest": "4.1.12"
+  },
+  "type": "module"
+}

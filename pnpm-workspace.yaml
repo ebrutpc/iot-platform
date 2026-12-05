@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+# Dependency install scripts are opt-in (supply-chain hygiene).
+allowBuilds:
+  '@apollo/protobufjs': false
+  '@swc/core': false # native binary ships via optionalDependencies
+  '@parcel/watcher': false

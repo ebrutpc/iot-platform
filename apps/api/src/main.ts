@@ -1,0 +1,20 @@
+import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
+import { AppModule } from './bootstrap/app.module.js';
+import { configureApp } from './bootstrap/configure-app.js';
+import { loadConfig } from './shared/config/app-config.js';
+
+async function bootstrap(): Promise<void> {
+  const config = loadConfig(process.env);
+  const app = await NestFactory.create<NestNodeApplication>(
+    AppModule.forRoot(config),
+    new NodeAdapter(),
+  );
+  configureApp(app);
+  await app.listen(config.port);
+  Logger.log(`API listening on :${config.port} (GraphQL at /graphql)`, 'Bootstrap');
+}
+
+void bootstrap();
