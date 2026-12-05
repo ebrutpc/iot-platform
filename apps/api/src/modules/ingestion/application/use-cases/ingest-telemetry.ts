@@ -1,11 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { parseTelemetryPayload, type TelemetryReading } from '../../domain/telemetry-payload.js';
 import { parseDeviceTopic } from '../../domain/device-topic.js';
-import {
-  refuse,
-  type Checked,
-  type Rejection,
-} from '../../domain/rejection.js';
+import { refuse, type Checked, type Rejection } from '../../domain/rejection.js';
 import type {
   Clock,
   DeviceDirectory,

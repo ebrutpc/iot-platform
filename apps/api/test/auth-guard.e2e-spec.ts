@@ -1,18 +1,14 @@
 import { Module, type INestApplication } from '@nestjs/common';
 import { Query, Resolver } from '@nestjs/graphql';
-import { SignJWT } from 'jose';
 import request from 'supertest';
-import {
-  ACCESS_TOKEN_AUDIENCE,
-  ACCESS_TOKEN_ISSUER,
-} from '../src/shared/auth/access-token-verifier.js';
 import {
   API_KEY_AUTHENTICATOR,
   type ApiKeyAuthenticator,
 } from '../src/shared/auth/api-key-authenticator.js';
 import type { Principal } from '../src/shared/auth/principal.js';
 import { CurrentPrincipal, Public, Roles } from '../src/platform/auth/auth.decorators.js';
-import { createTestApp, TEST_ENV } from './support/test-app.js';
+import { createTestApp } from './support/test-app.js';
+import { accessToken } from './support/tokens.js';
 
 /** Test-only resolver exercising the global auth guard. */
 @Resolver()
@@ -45,14 +41,7 @@ const apiKeys: ApiKeyAuthenticator = {
 @Module({ providers: [ProbeResolver] })
 class ProbeModule {}
 
-function token(claims: Record<string, unknown>) {
-  return new SignJWT(claims)
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuer(ACCESS_TOKEN_ISSUER)
-    .setAudience(ACCESS_TOKEN_AUDIENCE)
-    .setExpirationTime('5m')
-    .sign(new TextEncoder().encode(TEST_ENV.JWT_SECRET));
-}
+const token = accessToken;
 
 describe('Authentication and authorization (global guard)', () => {
   let app: INestApplication;

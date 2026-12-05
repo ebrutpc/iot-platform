@@ -6,13 +6,14 @@ import WebSocket from 'ws';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createTestApp } from './support/test-app.js';
+import { accessToken } from './support/tokens.js';
 import { GraphqlPubSub } from '../src/platform/graphql/pubsub.js';
 import { Public } from '../src/platform/auth/auth.decorators.js';
 
 /**
  * Test-only resolver: proves graphql-ws subscriptions work on the NodeAdapter.
- * Public on purpose: this checks the transport; authenticated subscriptions
- * (token in connectionParams) are covered with the realtime module.
+ * Public on purpose: this checks the transport (the connection itself still
+ * needs an access token).
  */
 @Public()
 @Resolver()
@@ -37,15 +38,19 @@ class EchoTestModule {}
 describe('GraphQL subscriptions over graphql-ws (NodeAdapter)', () => {
   let app: INestApplication;
   let client: Client;
+  let url: string;
 
   beforeAll(async () => {
     app = await createTestApp({}, [EchoTestModule]);
     await app.listen(0);
     const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
+    url = `ws://127.0.0.1:${port}/graphql`;
+    const bearer = await accessToken({ sub: 'u-1', tid: 't-1', role: 'USER' });
     client = createClient({
-      url: `ws://127.0.0.1:${port}/graphql`,
+      url,
       webSocketImpl: WebSocket,
       lazy: false,
+      connectionParams: { authorization: `Bearer ${bearer}` },
     });
   });
 
@@ -74,5 +79,26 @@ describe('GraphQL subscriptions over graphql-ws (NodeAdapter)', () => {
     await client.iterate({ query: 'mutation { publishEcho(message: "hello") }' }).next();
 
     await expect(received).resolves.toEqual({ data: { echoed: 'hello' } });
+  });
+
+  it.each([
+    ['without a token', {}],
+    ['with an invalid token', { authorization: 'Bearer forged' }],
+  ])('refuses a connection %s (4403 Forbidden)', async (_, connectionParams) => {
+    const closed = new Promise<number>((resolve) => {
+      const rejected = createClient({
+        url,
+        webSocketImpl: WebSocket,
+        connectionParams,
+        retryAttempts: 0,
+        on: { closed: (event) => resolve((event as { code: number }).code) },
+      });
+      rejected.subscribe(
+        { query: 'subscription { echoed }' },
+        { next() {}, error() {}, complete() {} },
+      );
+    });
+
+    expect(await closed).toBe(4403);
   });
 });

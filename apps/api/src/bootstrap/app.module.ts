@@ -13,6 +13,7 @@ import { isStrictRateLimited } from '../platform/throttling/strict-rate-limit.js
 import { DeviceModule } from '../modules/device/index.js';
 import { IdentityModule } from '../modules/identity/index.js';
 import { IngestionModule } from '../modules/ingestion/index.js';
+import { RealtimeModule } from '../modules/realtime/index.js';
 import { TelemetryModule } from '../modules/telemetry/index.js';
 
 /**
@@ -48,6 +49,7 @@ export class AppModule {
         DeviceModule,
         IngestionModule,
         TelemetryModule,
+        RealtimeModule,
       ],
       controllers: [HealthController],
       providers: [

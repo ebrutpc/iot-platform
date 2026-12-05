@@ -22,6 +22,24 @@ type AuthPayload {
   refreshTokenExpiresAt: DateTime!
 }
 
+type ConnectivityChange {
+  changedAt: DateTime!
+  deviceId: ID!
+  lastSeenAt: DateTime!
+  previousStatus: ConnectivityStatus!
+  reason: ConnectivityChangeReason!
+  status: ConnectivityStatus!
+}
+
+"""
+HEARTBEAT: heard from again; DISCONNECTED: last will; TIMEOUT: silent too long.
+"""
+enum ConnectivityChangeReason {
+  DISCONNECTED
+  HEARTBEAT
+  TIMEOUT
+}
+
 """UNKNOWN until the device is first heard from."""
 enum ConnectivityStatus {
   OFFLINE
@@ -122,6 +140,15 @@ type DeviceTopicsType {
 
   """Readings: {"sensor_id", "timestamp", "temperature", "humidity"}"""
   telemetry: String!
+}
+
+"""A reading as it arrives (not yet aggregated)."""
+type LiveReading {
+  deviceId: ID!
+  humidity: Float!
+  measuredAt: DateTime!
+  sensorId: String!
+  temperature: Float!
 }
 
 input LoginInput {
@@ -238,6 +265,18 @@ enum Role {
 
   """Sees the devices they were given access to."""
   USER
+}
+
+type Subscription {
+  """
+  Devices going online or offline: one device, or all the caller can see.
+  """
+  deviceConnectivityChanged(deviceId: ID): ConnectivityChange!
+
+  """
+  Readings of a device as they arrive. NOT_FOUND if the device is not visible.
+  """
+  telemetryReceived(deviceId: ID!): LiveReading!
 }
 
 type Tenant {

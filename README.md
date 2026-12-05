@@ -52,7 +52,8 @@ clients can use an API key instead (`createApiKey`, then the `x-api-key` header)
 | Ingestion: MQTT (shared subscription) → validation → Pulsar `telemetry.raw.v1`; refused messages go to `telemetry.invalid.v1` with the reason; at-least-once (acknowledged on MQTT only after Pulsar stored the event) | done |
 | Telemetry: Pulsar consumer (Key_Shared, nack → redelivery → dead letter topic) stores readings in a TimescaleDB hypertable, idempotently (primary key device + measurement time); `Device.readings(from, to, bucket)` raw or averaged per minute/hour/day | done |
 | Connectivity: heartbeats and last will (`device.presence.v1`) drive ONLINE / OFFLINE per device; a sweep marks silent devices OFFLINE; changes are saved together with their `device.connectivity-changed.v1` event (transactional outbox, optimistic concurrency); `Device.connectivity` | done |
-| Realtime subscriptions, audit | next phases |
+| Realtime: GraphQL subscriptions `telemetryReceived(deviceId)` and `deviceConnectivityChanged(deviceId?)` over graphql-ws; connection authenticated with the access token; only devices the user may see; every instance tails the event topics (Pulsar readers), so it scales out | done |
+| Audit and log analytics, observability | next phases |
 
 ### Connecting a device
 
@@ -103,6 +104,30 @@ query { device(id: "<id>") { connectivity { status lastSeenAt changedAt } } }
 
 Each real change (not every heartbeat) is published to `device.connectivity-changed.v1`
 (key: device id) with its reason: `HEARTBEAT`, `DISCONNECTED` or `TIMEOUT`.
+
+### Live updates
+
+Subscriptions use graphql-ws on `ws://localhost:3000/graphql`. Browsers cannot set headers
+on a WebSocket, so the access token goes in the connection parameters; a connection without
+a valid token is closed with `4403 Forbidden`.
+
+```ts
+const client = createClient({
+  url: 'ws://localhost:3000/graphql',
+  connectionParams: { authorization: `Bearer ${accessToken}` },
+});
+```
+
+```graphql
+subscription { telemetryReceived(deviceId: "<id>") { measuredAt temperature humidity } }
+subscription { deviceConnectivityChanged { deviceId status previousStatus reason } }
+```
+
+A device the user may not see answers `NOT_FOUND`. Without `deviceId`,
+`deviceConnectivityChanged` streams every device the user may see. Live updates are best
+effort (what happened while disconnected is in `readings` and `connectivity`). Access to a
+device's readings is checked when subscribing; a user who loses access keeps the stream until
+the connection is reopened.
 
 ## Checks
 
