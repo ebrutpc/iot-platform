@@ -2,7 +2,7 @@ import { type Principal } from '../../../../shared/auth/principal.js';
 import { ValidationError } from '../../../../shared/errors/domain-error.js';
 import { type Device } from '../../domain/device.js';
 import { type DeviceRepository, type IdentityLookup } from '../ports.js';
-import { loadManageableDevice } from './device-access.js';
+import { loadManageableDevice } from '../support/device-access.js';
 
 export class SetDevicePermissions {
   constructor(

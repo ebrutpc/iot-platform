@@ -10,7 +10,7 @@ import { EnsureSystemAdmin } from '../use-cases/ensure-system-admin.js';
 import { Login } from '../use-cases/login.js';
 import { Logout } from '../use-cases/logout.js';
 import { RefreshSession } from '../use-cases/refresh-session.js';
-import { SessionTokens } from '../use-cases/session-tokens.js';
+import { SessionTokens } from '../support/session-tokens.js';
 import { CreateTenant } from '../use-cases/create-tenant.js';
 import { ListTenants } from '../use-cases/list-tenants.js';
 import { ChangeUserRole } from '../use-cases/change-user-role.js';

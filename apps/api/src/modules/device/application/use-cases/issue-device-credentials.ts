@@ -7,7 +7,7 @@ import {
   type DeviceRepository,
   type DeviceSettings,
 } from '../ports.js';
-import { loadManageableDevice } from './device-access.js';
+import { loadManageableDevice } from '../support/device-access.js';
 
 export interface IssuedDeviceCredentials {
   device: Device;

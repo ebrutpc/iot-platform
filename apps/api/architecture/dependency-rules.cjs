@@ -66,6 +66,27 @@ module.exports.forbidden = [
     to: { path: '^src/(modules|bootstrap)/' },
   },
   {
+    name: 'use-cases-are-independent',
+    comment:
+      'A use case never imports another use case. Logic shared by several use cases lives in ' +
+      'application/support/ (or in the domain, when it is a business concept).',
+    severity: 'error',
+    from: {
+      path: '^src/modules/([^/]+)/application/use-cases/',
+      pathNot: '\\.(int-)?spec\\.ts$',
+    },
+    to: { path: '^src/modules/$1/application/use-cases/' },
+  },
+  {
+    name: 'contracts-are-self-contained',
+    comment:
+      'Event contracts (src/contracts) are shared by producers and consumers. They depend on ' +
+      'nothing else in the code base, so they can become a package of their own unchanged.',
+    severity: 'error',
+    from: { path: '^src/contracts/' },
+    to: { path: '^src/', pathNot: '^src/contracts/' },
+  },
+  {
     name: 'no-circular',
     comment: 'Circular dependencies make modules impossible to separate.',
     severity: 'error',

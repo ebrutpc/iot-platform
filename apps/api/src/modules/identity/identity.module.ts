@@ -21,7 +21,7 @@ import { EnsureSystemAdmin } from './application/use-cases/ensure-system-admin.j
 import { Login } from './application/use-cases/login.js';
 import { Logout } from './application/use-cases/logout.js';
 import { RefreshSession } from './application/use-cases/refresh-session.js';
-import { SessionTokens } from './application/use-cases/session-tokens.js';
+import { SessionTokens } from './application/support/session-tokens.js';
 import { IdentityFacade } from './application/identity-facade.js';
 import { CreateTenant } from './application/use-cases/create-tenant.js';
 import { ListTenants } from './application/use-cases/list-tenants.js';

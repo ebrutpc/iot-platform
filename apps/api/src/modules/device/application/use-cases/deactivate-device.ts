@@ -1,7 +1,7 @@
 import { type Principal } from '../../../../shared/auth/principal.js';
 import { type Device } from '../../domain/device.js';
 import { type BrokerCredentials, type Clock, type DeviceRepository } from '../ports.js';
-import { loadManageableDevice } from './device-access.js';
+import { loadManageableDevice } from '../support/device-access.js';
 
 export class DeactivateDevice {
   constructor(

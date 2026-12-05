@@ -110,6 +110,43 @@ describe('architecture rules', () => {
     ).toEqual(['shared-kernel-is-business-free']);
   });
 
+  it('keeps event contracts self-contained, so they can move to their own package', async () => {
+    expect(
+      await violatedRules({
+        ...deviceModule,
+        'src/contracts/telemetry.v1.ts':
+          "import { Device } from '../modules/device/index.js';\nexport const d = Device;\n",
+        'src/modules/device/application/uses-contract.ts':
+          "import { t } from '../../../contracts/telemetry.v1.js';\nexport const u = t;\n",
+      }),
+    ).toEqual(['contracts-are-self-contained']);
+  });
+
+  it('keeps use cases independent: shared logic lives in application/support', async () => {
+    const files = {
+      'src/modules/device/application/use-cases/get-device.ts': 'export class GetDevice {}\n',
+      'src/modules/device/application/support/device-access.ts':
+        'export const loadVisibleDevice = () => null;\n',
+    };
+
+    expect(
+      await violatedRules({
+        ...files,
+        'src/modules/device/application/use-cases/list-devices.ts':
+          "import { loadVisibleDevice } from '../support/device-access.js';\nexport const l = loadVisibleDevice;\n",
+        'src/modules/device/application/use-cases/devices.spec.ts':
+          "import { GetDevice } from './get-device.js';\nexport const g = GetDevice;\n",
+      }),
+    ).toEqual([]);
+    expect(
+      await violatedRules({
+        ...files,
+        'src/modules/device/application/use-cases/list-devices.ts':
+          "import { GetDevice } from './get-device.js';\nexport const l = GetDevice;\n",
+      }),
+    ).toEqual(['use-cases-are-independent']);
+  });
+
   it('forbids circular dependencies', async () => {
     expect(
       await violatedRules({

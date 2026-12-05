@@ -18,8 +18,9 @@ pnpm install
 docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
 
 # API
-cp apps/api/.env.example apps/api/.env            # then set JWT_SECRET, BOOTSTRAP_ADMIN_PASSWORD and
-                                                 # MQTT_PROVISIONER_PASSWORD (from infra/.env)
+cp apps/api/.env.example apps/api/.env            # then set JWT_SECRET, BOOTSTRAP_ADMIN_PASSWORD,
+                                                 # MQTT_PROVISIONER_PASSWORD and MQTT_INGESTION_PASSWORD
+                                                 # (= MQTT_BACKEND_PASSWORD; both from infra/.env)
 pnpm --filter @iot/api db:migrate                # apply database migrations
 pnpm --filter @iot/api start:dev                 # http://localhost:3000/graphql
 ```
@@ -48,7 +49,8 @@ clients can use an API key instead (`createApiKey`, then the `x-api-key` header)
 | Auth: JWT access tokens (verified locally by every module), rotating refresh tokens with reuse detection, API keys | done |
 | Rate limiting (stricter for login), query depth limit | done |
 | Devices: registry, per-device MQTT credentials (Mosquitto Dynamic Security: a device may publish only to `t/<tenant>/d/<sensor>/#`), user → device access | done |
-| MQTT ingestion, Pulsar, TimescaleDB telemetry, heartbeat, realtime, audit | next phases |
+| Ingestion: MQTT (shared subscription) → validation → Pulsar `telemetry.raw.v1`; refused messages go to `telemetry.invalid.v1` with the reason; at-least-once (acknowledged on MQTT only after Pulsar stored the event) | done |
+| TimescaleDB telemetry, heartbeat, realtime, audit | next phases |
 
 ### Connecting a device
 
@@ -66,12 +68,18 @@ mosquitto_pub -h localhost -p 8883 --cafile infra/mosquitto/certs/ca.pem \
   -m '{"sensor_id":"temp_sensor_01","timestamp":1733400000,"temperature":4.2,"humidity":61}'
 ```
 
+`timestamp` is Unix time in seconds. Ingestion checks the topic, the device (known, active,
+same tenant), the payload (JSON object, field types, plausible ranges, not in the future) and
+that `sensor_id` matches the topic. Valid readings are published to Pulsar topic
+`telemetry.raw.v1` (key: sensor id); everything else to `telemetry.invalid.v1` with a reason
+such as `MALFORMED_JSON` or `OUT_OF_RANGE`. Event schemas: `apps/api/src/contracts/`.
+
 ## Checks
 
 | Command | What it does |
 |---|---|
 | `pnpm test` | Unit tests (Vitest): domain, use cases (in-memory adapters), architecture rules |
-| `pnpm test:e2e` | Integration + E2E against a throw-away TimescaleDB (Testcontainers, needs Docker) |
+| `pnpm test:e2e` | Integration + E2E against throw-away TimescaleDB, Pulsar and Mosquitto (Testcontainers, needs Docker) |
 | `pnpm lint` | ESLint (type-aware) |
 | `pnpm lint:arch` | dependency-cruiser: module boundaries and layering |
 | `pnpm typecheck` | TypeScript strict |
@@ -81,12 +89,17 @@ mosquitto_pub -h localhost -p 8883 --cafile infra/mosquitto/certs/ca.pem \
 ```
 apps/api/
   src/bootstrap/     composition root (which modules run in this process)
-  src/platform/      transport concerns: GraphQL, auth guard, database client, health, throttling
+  src/platform/      transport concerns: GraphQL, auth guard, database and Pulsar clients, health, throttling
+  src/contracts/     versioned event schemas shared by producers and consumers (depends on nothing else)
   src/shared/        technical kernel, no business rules (errors, auth contract, pagination, config)
   src/modules/       business modules (identity, device, ingestion, telemetry, realtime, audit)
-    <module>/domain          entities, value objects, policies (plain TypeScript)
-    <module>/application     use cases and the ports they need
-    <module>/infrastructure  adapters: Prisma repositories, hashing, token signing
+    <module>/domain          entities, value objects, policies (plain TypeScript); helpers of a
+                             concept live next to it (e.g. refuse() in ingestion/domain/rejection.ts)
+    <module>/application
+      ports.ts               what the use cases need from the outside world
+      use-cases/             one use case per file; use cases never import each other
+      support/               logic shared by several use cases (access checks, token issuing)
+    <module>/infrastructure  adapters: Prisma repositories, MQTT, Pulsar, hashing, token signing
     <module>/presentation    GraphQL types and resolvers
   prisma/            one schema file and one Postgres schema per module, SQL migrations
   architecture/      module-boundary rules + tests that prove they catch violations

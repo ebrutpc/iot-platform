@@ -2,7 +2,7 @@ import { UnauthenticatedError } from '../../../../shared/errors/domain-error.js'
 import { Email } from '../../domain/email.js';
 import { type User } from '../../domain/user.js';
 import { type PasswordHasher, type UserRepository } from '../ports.js';
-import { type AuthSession, type SessionTokens } from './session-tokens.js';
+import { type AuthSession, type SessionTokens } from '../support/session-tokens.js';
 
 export class Login {
   private dummyHash?: Promise<string>;

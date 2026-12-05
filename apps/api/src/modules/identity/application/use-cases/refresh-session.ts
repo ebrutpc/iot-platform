@@ -6,7 +6,7 @@ import {
   type RefreshTokenRepository,
   type UserRepository,
 } from '../ports.js';
-import { type AuthSession, type SessionTokens } from './session-tokens.js';
+import { type AuthSession, type SessionTokens } from '../support/session-tokens.js';
 
 export const invalidRefresh = () => new UnauthenticatedError('Invalid or expired refresh token');
 

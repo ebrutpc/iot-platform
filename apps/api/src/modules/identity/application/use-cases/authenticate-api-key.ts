@@ -2,7 +2,7 @@ import { type ApiKeyAuthenticator } from '../../../../shared/auth/api-key-authen
 import { type Principal } from '../../../../shared/auth/principal.js';
 import { ApiKey } from '../../domain/api-key.js';
 import { type ApiKeyRepository, type UserRepository } from '../ports.js';
-import { principalOf } from './session-tokens.js';
+import { principalOf } from '../support/session-tokens.js';
 
 /** Implements the transport's ApiKeyAuthenticator port: key → owner's current principal. */
 export class AuthenticateApiKey implements ApiKeyAuthenticator {

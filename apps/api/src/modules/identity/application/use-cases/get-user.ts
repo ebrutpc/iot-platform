@@ -1,7 +1,7 @@
 import { type Principal } from '../../../../shared/auth/principal.js';
 import { type User } from '../../domain/user.js';
 import { type UserRepository } from '../ports.js';
-import { loadVisibleUser } from './user-access.js';
+import { loadVisibleUser } from '../support/user-access.js';
 
 export class GetUser {
   constructor(private readonly users: UserRepository) {}

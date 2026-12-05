@@ -3,7 +3,7 @@ import { ForbiddenError } from '../../../../shared/errors/domain-error.js';
 import { UserAccessPolicy } from '../../domain/user-access.policy.js';
 import { type User } from '../../domain/user.js';
 import { type UserRepository } from '../ports.js';
-import { loadManageableUser } from './user-access.js';
+import { loadManageableUser } from '../support/user-access.js';
 
 export class ChangeUserRole {
   constructor(private readonly users: UserRepository) {}
