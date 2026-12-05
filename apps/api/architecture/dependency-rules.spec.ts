@@ -71,6 +71,15 @@ describe('architecture rules', () => {
     ).toEqual(['domain-is-framework-free']);
   });
 
+  it('keeps use cases (application layer) free of frameworks, Nest DI included', async () => {
+    expect(
+      await violatedRules({
+        'src/modules/device/application/use-cases/register-device.ts':
+          "import { Injectable } from '@nestjs/common';\nexport const x = Injectable;\n",
+      }),
+    ).toEqual(['application-is-framework-free']);
+  });
+
   it('keeps the domain layer independent of outer layers', async () => {
     expect(
       await violatedRules({

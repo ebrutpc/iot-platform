@@ -2,8 +2,10 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { CurrentPrincipal, Public } from '../../../../platform/auth/auth.decorators.js';
 import { StrictRateLimit } from '../../../../platform/throttling/strict-rate-limit.js';
 import type { Principal } from '../../../../shared/auth/principal.js';
-import { Login, Logout, RefreshSession } from '../../application/use-cases/sessions.js';
-import { GetUser } from '../../application/use-cases/users.js';
+import { Login } from '../../application/use-cases/login.js';
+import { Logout } from '../../application/use-cases/logout.js';
+import { RefreshSession } from '../../application/use-cases/refresh-session.js';
+import { GetUser } from '../../application/use-cases/get-user.js';
 import { AuthPayload, LoginInput, UserType } from './types.js';
 
 @Resolver()

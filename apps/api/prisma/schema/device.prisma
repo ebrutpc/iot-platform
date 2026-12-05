@@ -1,0 +1,41 @@
+// Device module: registered sensors and which users may see them.
+// Postgres schema "device". tenant_id and user_id refer to the identity module
+// by value only (no foreign keys across modules), so either module can move to
+// its own database.
+
+enum DeviceStatus {
+  ACTIVE
+  DEACTIVATED
+
+  @@schema("device")
+}
+
+model Device {
+  id                  String             @id @db.Uuid
+  tenantId            String             @map("tenant_id") @db.Uuid
+  /// Also the device's MQTT username, hence unique platform-wide.
+  sensorId            String             @unique @map("sensor_id")
+  name                String
+  status              DeviceStatus
+  createdAt           DateTime           @map("created_at") @db.Timestamptz(3)
+  credentialsIssuedAt DateTime?          @map("credentials_issued_at") @db.Timestamptz(3)
+  deactivatedAt       DateTime?          @map("deactivated_at") @db.Timestamptz(3)
+  permissions         DevicePermission[]
+
+  @@index([createdAt, id])
+  @@index([tenantId, createdAt, id])
+  @@map("devices")
+  @@schema("device")
+}
+
+model DevicePermission {
+  deviceId  String   @map("device_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz(3)
+  device    Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@id([deviceId, userId])
+  @@index([userId])
+  @@map("device_permissions")
+  @@schema("device")
+}

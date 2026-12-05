@@ -29,6 +29,15 @@ module.exports.forbidden = [
     to: { path: `(^|/node_modules/)${FRAMEWORKS}(/|$)` },
   },
   {
+    name: 'application-is-framework-free',
+    comment:
+      'Use cases are plain classes that depend on ports. Wiring them into Nest (DI tokens, ' +
+      'providers) happens in <module>.module.ts, so the framework stays at the edge.',
+    severity: 'error',
+    from: { path: '^src/modules/[^/]+/application/' },
+    to: { path: `(^|/node_modules/)${FRAMEWORKS}(/|$)` },
+  },
+  {
     name: 'domain-depends-on-nothing-outward',
     comment: 'The domain layer must not depend on application, infrastructure or presentation.',
     severity: 'error',

@@ -99,6 +99,14 @@ export class InMemoryUserRepository implements UserRepository {
     const row = this.rows.get(id);
     return Promise.resolve(row ? copyUser(row) : null);
   }
+  findByIds(ids: string[]) {
+    return Promise.resolve(
+      ids.flatMap((id) => {
+        const row = this.rows.get(id);
+        return row ? [copyUser(row)] : [];
+      }),
+    );
+  }
   findByEmail(email: Email) {
     const row = [...this.rows.values()].find((u) => u.email.equals(email));
     return Promise.resolve(row ? copyUser(row) : null);

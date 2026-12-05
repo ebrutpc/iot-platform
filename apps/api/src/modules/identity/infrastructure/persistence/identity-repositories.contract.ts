@@ -50,6 +50,14 @@ export function describeIdentityRepositories(
       await repos.tenants.save(tenant);
     });
 
+    it('treats ids that are not UUIDs as unknown instead of failing', async () => {
+      await expect(repos.tenants.findById('not-a-uuid')).resolves.toBeNull();
+      await expect(repos.users.findById('not-a-uuid')).resolves.toBeNull();
+      await expect(repos.refreshTokens.findById('abc')).resolves.toBeNull();
+      await expect(repos.apiKeys.findById('x')).resolves.toBeNull();
+      await expect(repos.users.findByIds(['nope', tenant.id])).resolves.toEqual([]);
+    });
+
     describe('tenants', () => {
       it('round-trips a tenant', async () => {
         const found = await repos.tenants.findById(tenant.id);
@@ -94,6 +102,21 @@ export function describeIdentityRepositories(
           tenantId: tenant.id,
         });
         expect(byId?.email.value).toBe('ada@acme.io');
+      });
+
+      it('finds several users by id at once, ignoring unknown ids', async () => {
+        const a = userIn(tenant.id, 'a@acme.io');
+        const b = userIn(tenant.id, 'b@acme.io');
+        await repos.users.save(a);
+        await repos.users.save(b);
+
+        const found = await repos.users.findByIds([
+          a.id,
+          b.id,
+          '00000000-0000-4000-8000-0000000000ff',
+        ]);
+
+        expect(found.map((u) => u.id).sort()).toEqual([a.id, b.id].sort());
       });
 
       it('rejects a second user with the same e-mail', async () => {

@@ -2,13 +2,11 @@ import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { CurrentPrincipal } from '../../../../platform/auth/auth.decorators.js';
 import { PageArgs, toConnection } from '../../../../platform/graphql/pagination.js';
 import type { Principal, Role } from '../../../../shared/auth/principal.js';
-import {
-  ChangeUserRole,
-  CreateUser,
-  GetUser,
-  ListUsers,
-  UpdateUser,
-} from '../../application/use-cases/users.js';
+import { ChangeUserRole } from '../../application/use-cases/change-user-role.js';
+import { CreateUser } from '../../application/use-cases/create-user.js';
+import { GetUser } from '../../application/use-cases/get-user.js';
+import { ListUsers } from '../../application/use-cases/list-users.js';
+import { UpdateUser } from '../../application/use-cases/update-user.js';
 import { CreateUserInput, RoleEnum, UpdateUserInput, UserConnection, UserType } from './types.js';
 
 /** Authorization is decided by UserAccessPolicy in the use cases, not here. */

@@ -3,6 +3,7 @@ import { ConfigValidationError, loadConfig } from './app-config.js';
 const REQUIRED = {
   DATABASE_URL: 'postgresql://iot:pw@localhost:5433/iot',
   JWT_SECRET: 'a-development-secret-of-32-chars!!',
+  MQTT_PROVISIONER_PASSWORD: 'provisioner-password',
 };
 
 describe('loadConfig', () => {
@@ -20,7 +21,32 @@ describe('loadConfig', () => {
         loginThrottleLimit: 5,
       },
       bootstrapAdmin: null,
+      mqtt: {
+        url: 'mqtts://localhost:8883',
+        caFile: null,
+        provisioner: { username: 'iot-provisioner', password: 'provisioner-password' },
+        publicUrl: 'mqtts://localhost:8883',
+      },
     });
+  });
+
+  it('reads the broker settings; devices get the public URL', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      MQTT_URL: 'mqtts://mosquitto:8883',
+      MQTT_CA_FILE: '/certs/ca.pem',
+      MQTT_PUBLIC_URL: 'mqtts://mqtt.example.com:8883',
+    });
+
+    expect(config.mqtt).toMatchObject({
+      url: 'mqtts://mosquitto:8883',
+      caFile: '/certs/ca.pem',
+      publicUrl: 'mqtts://mqtt.example.com:8883',
+    });
+  });
+
+  it('accepts only MQTT URLs for the broker', () => {
+    expect(() => loadConfig({ ...REQUIRED, MQTT_URL: 'http://localhost' })).toThrow(/MQTT_URL/);
   });
 
   it('coerces numeric values that arrive as strings', () => {
@@ -48,7 +74,7 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...REQUIRED, NODE_ENV: 'staging-ish' })).toThrow(/NODE_ENV/);
   });
 
-  it.each(['DATABASE_URL', 'JWT_SECRET'])('requires %s', (name) => {
+  it.each(['DATABASE_URL', 'JWT_SECRET', 'MQTT_PROVISIONER_PASSWORD'])('requires %s', (name) => {
     expect(() => loadConfig({ ...REQUIRED, [name]: undefined })).toThrow(new RegExp(name));
   });
 

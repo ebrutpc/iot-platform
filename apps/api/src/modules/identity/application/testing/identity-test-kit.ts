@@ -2,21 +2,22 @@ import type { Principal, Role } from '../../../../shared/auth/principal.js';
 import { Email } from '../../domain/email.js';
 import { Tenant } from '../../domain/tenant.js';
 import { User } from '../../domain/user.js';
-import {
-  AuthenticateApiKey,
-  CreateApiKey,
-  ListApiKeys,
-  RevokeApiKey,
-} from '../use-cases/api-keys.js';
-import {
-  EnsureSystemAdmin,
-  Login,
-  Logout,
-  RefreshSession,
-  SessionTokens,
-} from '../use-cases/sessions.js';
-import { CreateTenant, ListTenants } from '../use-cases/tenants.js';
-import { ChangeUserRole, CreateUser, GetUser, ListUsers, UpdateUser } from '../use-cases/users.js';
+import { AuthenticateApiKey } from '../use-cases/authenticate-api-key.js';
+import { CreateApiKey } from '../use-cases/create-api-key.js';
+import { ListApiKeys } from '../use-cases/list-api-keys.js';
+import { RevokeApiKey } from '../use-cases/revoke-api-key.js';
+import { EnsureSystemAdmin } from '../use-cases/ensure-system-admin.js';
+import { Login } from '../use-cases/login.js';
+import { Logout } from '../use-cases/logout.js';
+import { RefreshSession } from '../use-cases/refresh-session.js';
+import { SessionTokens } from '../use-cases/session-tokens.js';
+import { CreateTenant } from '../use-cases/create-tenant.js';
+import { ListTenants } from '../use-cases/list-tenants.js';
+import { ChangeUserRole } from '../use-cases/change-user-role.js';
+import { CreateUser } from '../use-cases/create-user.js';
+import { GetUser } from '../use-cases/get-user.js';
+import { ListUsers } from '../use-cases/list-users.js';
+import { UpdateUser } from '../use-cases/update-user.js';
 import {
   FakeAccessTokenIssuer,
   FakePasswordHasher,

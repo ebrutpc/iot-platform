@@ -9,6 +9,7 @@ import { AuthPlatformModule } from '../platform/auth/auth-platform.module.js';
 import { AuthGuard } from '../platform/auth/auth.guard.js';
 import { DatabaseModule } from '../platform/database/database.module.js';
 import { isStrictRateLimited } from '../platform/throttling/strict-rate-limit.js';
+import { DeviceModule } from '../modules/device/index.js';
 import { IdentityModule } from '../modules/identity/index.js';
 
 /**
@@ -40,6 +41,7 @@ export class AppModule {
 
         // Business modules
         IdentityModule,
+        DeviceModule,
       ],
       controllers: [HealthController],
       providers: [

@@ -14,11 +14,12 @@ Requirements: Node.js 22+, pnpm (`corepack enable pnpm`), Docker.
 pnpm install
 
 # Infrastructure: TimescaleDB, Redis, Mosquitto (TLS), Pulsar
-./infra/mosquitto/setup.sh                       # once: dev CA, broker cert, broker users
+./infra/mosquitto/setup.sh                       # once: dev CA, broker cert, broker clients (Dynamic Security)
 docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
 
 # API
-cp apps/api/.env.example apps/api/.env            # then set JWT_SECRET and BOOTSTRAP_ADMIN_PASSWORD
+cp apps/api/.env.example apps/api/.env            # then set JWT_SECRET, BOOTSTRAP_ADMIN_PASSWORD and
+                                                 # MQTT_PROVISIONER_PASSWORD (from infra/.env)
 pnpm --filter @iot/api db:migrate                # apply database migrations
 pnpm --filter @iot/api start:dev                 # http://localhost:3000/graphql
 ```
@@ -46,7 +47,24 @@ clients can use an API key instead (`createApiKey`, then the `x-api-key` header)
 | Identity: tenants, users, roles (SYSTEM_ADMIN / COMPANY_ADMIN / USER), tenant isolation | done |
 | Auth: JWT access tokens (verified locally by every module), rotating refresh tokens with reuse detection, API keys | done |
 | Rate limiting (stricter for login), query depth limit | done |
-| Devices, MQTT ingestion, Pulsar, TimescaleDB telemetry, heartbeat, realtime, audit | next phases |
+| Devices: registry, per-device MQTT credentials (Mosquitto Dynamic Security: a device may publish only to `t/<tenant>/d/<sensor>/#`), user → device access | done |
+| MQTT ingestion, Pulsar, TimescaleDB telemetry, heartbeat, realtime, audit | next phases |
+
+### Connecting a device
+
+```graphql
+mutation { registerDevice(input: { sensorId: "temp_sensor_01", name: "Cold room" }) { id } }
+mutation { issueDeviceCredentials(deviceId: "<id>") { brokerUrl username password topics { telemetry } } }
+```
+
+The password is shown once. The device connects over TLS with that username and password and
+publishes readings to its telemetry topic:
+
+```bash
+mosquitto_pub -h localhost -p 8883 --cafile infra/mosquitto/certs/ca.pem \
+  -u temp_sensor_01 -P '<password>' -t 't/<tenantId>/d/temp_sensor_01/telemetry' \
+  -m '{"sensor_id":"temp_sensor_01","timestamp":1733400000,"temperature":4.2,"humidity":61}'
+```
 
 ## Checks
 

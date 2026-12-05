@@ -23,6 +23,8 @@ export interface UserRepository {
   /** Inserts or updates. Throws ConflictError if the e-mail is taken. */
   save(user: User): Promise<void>;
   findById(id: string): Promise<User | null>;
+  /** The users among `ids` that exist (in no particular order). */
+  findByIds(ids: string[]): Promise<User[]>;
   findByEmail(email: Email): Promise<User | null>;
   list(scope: UserListScope, page: PageRequest): Promise<Page<User>>;
 }

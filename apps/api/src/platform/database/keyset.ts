@@ -1,4 +1,4 @@
-import type { CursorPosition } from '../../../../shared/pagination/page.js';
+import type { CursorPosition } from '../../shared/pagination/page.js';
 
 /** Prisma filter/ordering for (createdAt, id) keyset pagination (see shared/pagination). */
 export function afterCursor({ createdAt, id }: CursorPosition) {

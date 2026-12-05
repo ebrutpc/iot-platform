@@ -11,6 +11,9 @@ export const TEST_ENV = {
   // Not connected to unless a test uses the database (see test/support/database.ts).
   DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/unused',
   JWT_SECRET: 'e2e-test-secret-with-at-least-32-chars',
+  // Never contacted: tests that touch the broker start their own (test/support/mosquitto.ts).
+  MQTT_URL: 'mqtt://127.0.0.1:1',
+  MQTT_PROVISIONER_PASSWORD: 'unused',
 } as const;
 
 /**

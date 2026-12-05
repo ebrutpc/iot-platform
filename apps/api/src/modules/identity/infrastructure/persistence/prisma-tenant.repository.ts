@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Tenant as TenantRow } from '../../../../platform/database/generated/client.js';
+import { isUuid } from '../../../../platform/database/uuid.js';
 import { PrismaService } from '../../../../platform/database/prisma.service.js';
 import { decodeCursor, toPage, type PageRequest } from '../../../../shared/pagination/page.js';
 import type { TenantRepository } from '../../application/ports.js';
 import { Tenant } from '../../domain/tenant.js';
-import { afterCursor, pageOrder } from './keyset.js';
+import { afterCursor, pageOrder } from '../../../../platform/database/keyset.js';
 
 const toDomain = (row: TenantRow) => Tenant.restore(row);
 
@@ -22,6 +23,7 @@ export class PrismaTenantRepository implements TenantRepository {
   }
 
   async findById(id: string): Promise<Tenant | null> {
+    if (!isUuid(id)) return null;
     const row = await this.prisma.tenant.findUnique({ where: { id } });
     return row ? toDomain(row) : null;
   }

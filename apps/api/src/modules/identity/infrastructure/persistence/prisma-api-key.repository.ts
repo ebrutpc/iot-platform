@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { isUuid } from '../../../../platform/database/uuid.js';
 import { PrismaService } from '../../../../platform/database/prisma.service.js';
 import type { ApiKeyRepository } from '../../application/ports.js';
 import { ApiKey } from '../../domain/api-key.js';
-import { pageOrder } from './keyset.js';
+import { pageOrder } from '../../../../platform/database/keyset.js';
 
 @Injectable()
 export class PrismaApiKeyRepository implements ApiKeyRepository {
@@ -25,6 +26,7 @@ export class PrismaApiKeyRepository implements ApiKeyRepository {
   }
 
   async findById(id: string): Promise<ApiKey | null> {
+    if (!isUuid(id)) return null;
     const row = await this.prisma.apiKey.findUnique({ where: { id } });
     return row ? ApiKey.restore(row) : null;
   }

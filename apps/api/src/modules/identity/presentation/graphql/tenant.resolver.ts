@@ -2,7 +2,8 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { CurrentPrincipal, Roles } from '../../../../platform/auth/auth.decorators.js';
 import { PageArgs, toConnection } from '../../../../platform/graphql/pagination.js';
 import type { Principal } from '../../../../shared/auth/principal.js';
-import { CreateTenant, ListTenants } from '../../application/use-cases/tenants.js';
+import { CreateTenant } from '../../application/use-cases/create-tenant.js';
+import { ListTenants } from '../../application/use-cases/list-tenants.js';
 import { CreateTenantInput, TenantConnection, TenantType } from './types.js';
 
 @Resolver(() => TenantType)

@@ -8,8 +8,12 @@ describe('ApiKey', () => {
     const { apiKey, plaintext } = ApiKey.issue({ ownerId: 'u-1', name: 'grafana', now });
 
     expect(plaintext).toMatch(/^iotk_[a-f0-9]{12}_[A-Za-z0-9_-]{43}$/);
-    expect(apiKey.prefix).toBe(plaintext.split('_')[1]);
-    expect(apiKey.secretHash).not.toContain(plaintext.split('_')[2]);
+    // The secret is base64url and may itself contain "_", so cut by position, not by "_".
+    const secret = plaintext.slice(`iotk_${apiKey.prefix}_`.length);
+    expect(plaintext.startsWith(`iotk_${apiKey.prefix}_`)).toBe(true);
+    expect(secret).toHaveLength(43);
+    expect(apiKey.secretHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(apiKey.secretHash).not.toContain(secret);
   });
 
   it('matches only its own plaintext', () => {

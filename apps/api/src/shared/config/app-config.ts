@@ -23,6 +23,14 @@ const envSchema = z
     // Optional: creates the first SYSTEM_ADMIN at startup if it does not exist yet.
     BOOTSTRAP_ADMIN_EMAIL: z.email().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().min(12).optional(),
+
+    // MQTT broker. The API uses the provisioner client to create device clients.
+    MQTT_URL: z.url({ protocol: /^mqtts?$/ }).default('mqtts://localhost:8883'),
+    MQTT_CA_FILE: z.string().min(1).optional(),
+    MQTT_PROVISIONER_USERNAME: z.string().min(1).default('iot-provisioner'),
+    MQTT_PROVISIONER_PASSWORD: z.string().min(1),
+    // Address handed to devices; differs from MQTT_URL when the API reaches the broker internally.
+    MQTT_PUBLIC_URL: z.url({ protocol: /^mqtts?$/ }).optional(),
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.BOOTSTRAP_ADMIN_EMAIL) !== Boolean(env.BOOTSTRAP_ADMIN_PASSWORD)) {
@@ -51,6 +59,13 @@ export interface AppConfig {
     readonly loginThrottleLimit: number;
   };
   readonly bootstrapAdmin: { readonly email: string; readonly password: string } | null;
+  readonly mqtt: {
+    readonly url: string;
+    /** CA certificate (PEM file) that signed the broker's TLS certificate. */
+    readonly caFile: string | null;
+    readonly provisioner: { readonly username: string; readonly password: string };
+    readonly publicUrl: string;
+  };
 }
 
 /** DI token for the validated configuration. */
@@ -88,5 +103,11 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       e.BOOTSTRAP_ADMIN_EMAIL && e.BOOTSTRAP_ADMIN_PASSWORD
         ? { email: e.BOOTSTRAP_ADMIN_EMAIL, password: e.BOOTSTRAP_ADMIN_PASSWORD }
         : null,
+    mqtt: {
+      url: e.MQTT_URL,
+      caFile: e.MQTT_CA_FILE ?? null,
+      provisioner: { username: e.MQTT_PROVISIONER_USERNAME, password: e.MQTT_PROVISIONER_PASSWORD },
+      publicUrl: e.MQTT_PUBLIC_URL ?? e.MQTT_URL,
+    },
   };
 }

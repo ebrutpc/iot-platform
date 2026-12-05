@@ -42,7 +42,7 @@ services:
     ports:
       - '${MQTT_HOST_PORT:-8883}:8883' # MQTT over TLS only: no plaintext listener is published
     volumes:
-      - ./mosquitto/config:/mosquitto/config:ro
+      - ./mosquitto/config:/mosquitto/config:ro # mosquitto.conf only; clients live in the data volume
       - ./mosquitto/certs:/mosquitto/certs:ro
       - mosquitto-data:/mosquitto/data
     healthcheck:
@@ -75,4 +75,5 @@ volumes:
   timescale-data:
   redis-data:
   mosquitto-data:
+    name: iot-platform-mosquitto-data # setup.sh writes the broker's client config here
   pulsar-data:

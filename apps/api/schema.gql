@@ -48,6 +48,53 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+type Device {
+  createdAt: DateTime!
+  credentialsIssuedAt: DateTime
+  deactivatedAt: DateTime
+  id: ID!
+  name: String!
+
+  """Users given access to the device; null unless the caller manages it."""
+  permittedUserIds: [ID!]
+
+  """External id; also the MQTT username."""
+  sensorId: String!
+  status: DeviceStatus!
+  tenantId: ID!
+}
+
+type DeviceConnection {
+  nodes: [Device!]!
+  pageInfo: PageInfo!
+}
+
+type DeviceCredentials {
+  brokerUrl: String!
+  device: Device!
+
+  """Shown only once. Issuing again replaces it."""
+  password: String!
+  topics: DeviceTopicsType!
+
+  """MQTT username; use it as the client id too."""
+  username: String!
+}
+
+enum DeviceStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+type DeviceTopicsType {
+  heartbeat: String!
+  prefix: String!
+  status: String!
+
+  """Readings: {"sensor_id", "timestamp", "temperature", "humidity"}"""
+  telemetry: String!
+}
+
 input LoginInput {
   email: String!
   password: String!
@@ -59,6 +106,12 @@ type Mutation {
   createTenant(input: CreateTenantInput!): Tenant!
   createUser(input: CreateUserInput!): User!
 
+  """Permanently stops the device."""
+  deactivateDevice(deviceId: ID!): Device!
+
+  """Creates or rotates the MQTT password. Old sessions are disconnected."""
+  issueDeviceCredentials(deviceId: ID!): DeviceCredentials!
+
   """Signs in with e-mail and password."""
   login(input: LoginInput!): AuthPayload!
 
@@ -67,7 +120,11 @@ type Mutation {
 
   """Exchanges a refresh token for a new token pair."""
   refreshToken(refreshToken: String!): AuthPayload!
+  registerDevice(input: RegisterDeviceInput!): Device!
   revokeApiKey(id: ID!): ApiKey!
+
+  """Replaces the users who may see the device."""
+  setDevicePermissions(deviceId: ID!, userIds: [ID!]!): Device!
   updateUser(id: ID!, input: UpdateUserInput!): User!
 }
 
@@ -80,6 +137,15 @@ type PageInfo {
 type Query {
   """The caller's API keys (never their secrets)."""
   apiKeys: [ApiKey!]!
+  device(id: ID!): Device!
+
+  """Devices the caller may see."""
+  devices(
+    after: String
+
+    """1-100"""
+    first: Int! = 20
+  ): DeviceConnection!
 
   """The signed-in user."""
   me: User!
@@ -99,6 +165,16 @@ type Query {
     """1-100"""
     first: Int! = 20
   ): UserConnection!
+}
+
+input RegisterDeviceInput {
+  name: String!
+
+  """3-64 characters: letters, digits, "_" or "-"."""
+  sensorId: String!
+
+  """Defaults to the caller's tenant."""
+  tenantId: ID
 }
 
 enum Role {

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isUuid } from '../../../../platform/database/uuid.js';
 import { PrismaService } from '../../../../platform/database/prisma.service.js';
 import type { RefreshTokenRepository } from '../../application/ports.js';
 import { RefreshToken } from '../../domain/refresh-token.js';
@@ -23,6 +24,7 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
   }
 
   async findById(id: string): Promise<RefreshToken | null> {
+    if (!isUuid(id)) return null;
     const row = await this.prisma.refreshToken.findUnique({ where: { id } });
     return row ? RefreshToken.restore(row) : null;
   }

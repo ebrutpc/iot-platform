@@ -13,7 +13,6 @@ infra/mosquitto/certs/*.pem
 infra/mosquitto/certs/*.key
 infra/mosquitto/certs/*.srl
 infra/mosquitto/certs/*.csr
-infra/mosquitto/config/passwd
 
 # Generated Prisma client (pnpm install runs prisma generate)
 apps/api/src/platform/database/generated/
