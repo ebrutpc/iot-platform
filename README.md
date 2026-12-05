@@ -50,7 +50,8 @@ clients can use an API key instead (`createApiKey`, then the `x-api-key` header)
 | Rate limiting (stricter for login), query depth limit | done |
 | Devices: registry, per-device MQTT credentials (Mosquitto Dynamic Security: a device may publish only to `t/<tenant>/d/<sensor>/#`), user → device access | done |
 | Ingestion: MQTT (shared subscription) → validation → Pulsar `telemetry.raw.v1`; refused messages go to `telemetry.invalid.v1` with the reason; at-least-once (acknowledged on MQTT only after Pulsar stored the event) | done |
-| TimescaleDB telemetry, heartbeat, realtime, audit | next phases |
+| Telemetry: Pulsar consumer (Key_Shared, nack → redelivery → dead letter topic) stores readings in a TimescaleDB hypertable, idempotently (primary key device + measurement time); `Device.readings(from, to, bucket)` raw or averaged per minute/hour/day | done |
+| Heartbeat and connectivity, realtime subscriptions, audit | next phases |
 
 ### Connecting a device
 
@@ -73,6 +74,20 @@ same tenant), the payload (JSON object, field types, plausible ranges, not in th
 that `sensor_id` matches the topic. Valid readings are published to Pulsar topic
 `telemetry.raw.v1` (key: sensor id); everything else to `telemetry.invalid.v1` with a reason
 such as `MALFORMED_JSON` or `OUT_OF_RANGE`. Event schemas: `apps/api/src/contracts/`.
+
+Stored readings are part of the device:
+
+```graphql
+query {
+  device(id: "<id>") {
+    readings(from: "2026-12-05T00:00:00Z", to: "2026-12-06T00:00:00Z", bucket: HOUR) {
+      time temperature humidity samples
+    }
+  }
+}
+```
+
+A window is at most 31 days and returns at most 10,000 points (use a larger bucket otherwise).
 
 ## Checks
 

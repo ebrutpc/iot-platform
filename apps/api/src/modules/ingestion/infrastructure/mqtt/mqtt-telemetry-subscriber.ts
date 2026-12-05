@@ -2,7 +2,7 @@ import { Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nest
 import mqtt, { type MqttClient } from 'mqtt';
 import type { InboundMessage } from '../../application/ports.js';
 import type { IngestionOutcome } from '../../application/use-cases/ingest-telemetry.js';
-import { retryUntilStopped } from '../retry.js';
+import { retryUntilStopped } from '../../../../shared/resilience/retry.js';
 
 /**
  * Shared subscription: every ingestion instance joins the group "ingestion"

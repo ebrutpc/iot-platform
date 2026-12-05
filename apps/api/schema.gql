@@ -58,6 +58,17 @@ type Device {
   """Users given access to the device; null unless the caller manages it."""
   permittedUserIds: [ID!]
 
+  """Readings in [from, to), oldest first; raw or averaged per bucket."""
+  readings(
+    bucket: ReadingBucket! = RAW
+
+    """Start of the window (inclusive)."""
+    from: DateTime!
+
+    """End of the window (exclusive); at most 31 days after `from`."""
+    to: DateTime!
+  ): [ReadingPoint!]!
+
   """External id; also the MQTT username."""
   sensorId: String!
   status: DeviceStatus!
@@ -165,6 +176,29 @@ type Query {
     """1-100"""
     first: Int! = 20
   ): UserConnection!
+}
+
+"""RAW: every reading. Otherwise averages per minute, hour or day (UTC)."""
+enum ReadingBucket {
+  DAY
+  HOUR
+  MINUTE
+  RAW
+}
+
+"""A raw reading, or the average of one bucket."""
+type ReadingPoint {
+  """Relative humidity, %"""
+  humidity: Float!
+
+  """Readings behind this point (1 for RAW)."""
+  samples: Int!
+
+  """°C"""
+  temperature: Float!
+
+  """Measurement time, or the start of the bucket."""
+  time: DateTime!
 }
 
 input RegisterDeviceInput {

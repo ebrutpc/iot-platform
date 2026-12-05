@@ -9,5 +9,5 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "device"]
+  schemas  = ["identity", "device", "telemetry"]
 }

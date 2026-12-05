@@ -13,6 +13,7 @@ import { isStrictRateLimited } from '../platform/throttling/strict-rate-limit.js
 import { DeviceModule } from '../modules/device/index.js';
 import { IdentityModule } from '../modules/identity/index.js';
 import { IngestionModule } from '../modules/ingestion/index.js';
+import { TelemetryModule } from '../modules/telemetry/index.js';
 
 /**
  * Composition root. Business modules are added here as they are built; this is
@@ -46,6 +47,7 @@ export class AppModule {
         IdentityModule,
         DeviceModule,
         IngestionModule,
+        TelemetryModule,
       ],
       controllers: [HealthController],
       providers: [

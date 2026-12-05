@@ -1,0 +1,20 @@
+// Telemetry module: stored sensor readings. Postgres schema "telemetry".
+// readings is a TimescaleDB hypertable (see the migration). device_id and
+// tenant_id refer to other modules by value only (no foreign keys).
+
+model Reading {
+  deviceId    String   @map("device_id") @db.Uuid
+  /// Device clock; the hypertable's time dimension.
+  measuredAt  DateTime @map("measured_at") @db.Timestamptz(3)
+  tenantId    String   @map("tenant_id") @db.Uuid
+  temperature Float
+  humidity    Float
+  receivedAt  DateTime @map("received_at") @db.Timestamptz(3)
+  /// telemetry.raw.v1 event the reading came from.
+  eventId     String   @map("event_id") @db.Uuid
+
+  /// Natural key: one reading per device and instant (idempotent inserts).
+  @@id([deviceId, measuredAt])
+  @@map("readings")
+  @@schema("telemetry")
+}
