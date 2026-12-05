@@ -59,3 +59,57 @@ export function publish(client: MqttClient, topic: string, payload = '{}'): Prom
     client.publish(topic, payload, { qos: 1 }, (error) => (error ? reject(error) : resolve()));
   });
 }
+
+export interface TestBrokerClient {
+  username: string;
+  password: string;
+  /** Dynamic Security ACLs, e.g. { acltype: 'publishClientSend', topic: 't/x/d/s1/#' }. */
+  acls: { acltype: string; topic: string }[];
+}
+
+/** Creates a broker client with its own role through the Dynamic Security API. */
+export async function addBrokerClient(url: string, client: TestBrokerClient): Promise<void> {
+  const admin = await connectDevice(url, BROKER_ADMIN.username, BROKER_ADMIN.password);
+  const rolename = `test-${client.username}`;
+  const commands = [
+    { command: 'createRole', rolename },
+    ...client.acls.map((acl) => ({ command: 'addRoleACL', rolename, allow: true, ...acl })),
+    {
+      command: 'createClient',
+      username: client.username,
+      password: client.password,
+      roles: [{ rolename }],
+    },
+  ];
+  try {
+    await admin.subscribeAsync('$CONTROL/dynamic-security/v1/response', { qos: 1 });
+    const response = new Promise<{ responses: { command: string; error?: string }[] }>((resolve) =>
+      admin.once('message', (_topic, payload) => resolve(JSON.parse(String(payload)))),
+    );
+    await admin.publishAsync('$CONTROL/dynamic-security/v1', JSON.stringify({ commands }), {
+      qos: 1,
+    });
+    const failed = (await response).responses.filter((r) => r.error);
+    if (failed.length) throw new Error(`dynsec: ${JSON.stringify(failed)}`);
+  } finally {
+    await admin.endAsync(true);
+  }
+}
+
+/** Ends a persistent MQTT session (and drops what the broker queued for it). */
+export async function discardSession(
+  url: string,
+  username: string,
+  password: string,
+  clientId: string,
+) {
+  const client = await mqtt.connectAsync(url, {
+    username,
+    password,
+    clientId,
+    protocolVersion: 5,
+    clean: true,
+    reconnectPeriod: 0,
+  });
+  await client.endAsync();
+}

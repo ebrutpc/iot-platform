@@ -31,6 +31,21 @@ const envSchema = z
     MQTT_PROVISIONER_PASSWORD: z.string().min(1),
     // Address handed to devices; differs from MQTT_URL when the API reaches the broker internally.
     MQTT_PUBLIC_URL: z.url({ protocol: /^mqtts?$/ }).optional(),
+    // Ingestion subscribes to device telemetry with this broker client (role: ingestion).
+    MQTT_INGESTION_USERNAME: z.string().min(1).default('iot-backend'),
+    MQTT_INGESTION_PASSWORD: z.string().min(1),
+    // Stable per instance, so the broker keeps unacknowledged messages across restarts.
+    MQTT_INGESTION_CLIENT_ID: z.string().min(1).optional(),
+    // How long the broker keeps a disconnected instance's session: covers restarts and
+    // deploys; it also bounds how long a removed instance keeps its share of messages.
+    MQTT_INGESTION_SESSION_EXPIRY_SECONDS: z.coerce.number().int().min(0).default(300),
+
+    // Event bus
+    PULSAR_URL: z.url({ protocol: /^pulsar(\+ssl)?$/ }).default('pulsar://localhost:6650'),
+    PULSAR_NAMESPACE: z
+      .string()
+      .regex(/^[\w.-]+\/[\w.-]+$/, 'must be <tenant>/<namespace>')
+      .default('public/default'),
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.BOOTSTRAP_ADMIN_EMAIL) !== Boolean(env.BOOTSTRAP_ADMIN_PASSWORD)) {
@@ -64,8 +79,16 @@ export interface AppConfig {
     /** CA certificate (PEM file) that signed the broker's TLS certificate. */
     readonly caFile: string | null;
     readonly provisioner: { readonly username: string; readonly password: string };
+    readonly ingestion: {
+      readonly username: string;
+      readonly password: string;
+      /** Null: derived from the host name at startup. */
+      readonly clientId: string | null;
+      readonly sessionExpirySeconds: number;
+    };
     readonly publicUrl: string;
   };
+  readonly pulsar: { readonly url: string; readonly namespace: string };
 }
 
 /** DI token for the validated configuration. */
@@ -107,7 +130,14 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       url: e.MQTT_URL,
       caFile: e.MQTT_CA_FILE ?? null,
       provisioner: { username: e.MQTT_PROVISIONER_USERNAME, password: e.MQTT_PROVISIONER_PASSWORD },
+      ingestion: {
+        username: e.MQTT_INGESTION_USERNAME,
+        password: e.MQTT_INGESTION_PASSWORD,
+        clientId: e.MQTT_INGESTION_CLIENT_ID ?? null,
+        sessionExpirySeconds: e.MQTT_INGESTION_SESSION_EXPIRY_SECONDS,
+      },
       publicUrl: e.MQTT_PUBLIC_URL ?? e.MQTT_URL,
     },
+    pulsar: { url: e.PULSAR_URL, namespace: e.PULSAR_NAMESPACE },
   };
 }

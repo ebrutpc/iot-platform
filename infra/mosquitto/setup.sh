@@ -95,7 +95,9 @@ ctrl() {
     { echo "$out" >&2; return 1; }
 }
 ctrl createRole ingestion
-ctrl addRoleACL ingestion subscribePattern 't/#' allow
+# Shared subscription only ($share/ingestion/...): instances split the stream, and the
+# backend cannot accidentally run a second, non-shared copy of the pipeline.
+ctrl addRoleACL ingestion subscribePattern '$share/ingestion/t/#' allow
 ctrl createClient iot-backend -p "$BACKEND_PW"
 ctrl addClientRole iot-backend ingestion
 ctrl createRole healthcheck

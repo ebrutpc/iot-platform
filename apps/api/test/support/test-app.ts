@@ -14,6 +14,9 @@ export const TEST_ENV = {
   // Never contacted: tests that touch the broker start their own (test/support/mosquitto.ts).
   MQTT_URL: 'mqtt://127.0.0.1:1',
   MQTT_PROVISIONER_PASSWORD: 'unused',
+  MQTT_INGESTION_PASSWORD: 'unused',
+  // Never contacted unless a test publishes (producers are created on first use).
+  PULSAR_URL: 'pulsar://127.0.0.1:1',
 } as const;
 
 /**

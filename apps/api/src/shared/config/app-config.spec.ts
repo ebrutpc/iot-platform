@@ -4,6 +4,7 @@ const REQUIRED = {
   DATABASE_URL: 'postgresql://iot:pw@localhost:5433/iot',
   JWT_SECRET: 'a-development-secret-of-32-chars!!',
   MQTT_PROVISIONER_PASSWORD: 'provisioner-password',
+  MQTT_INGESTION_PASSWORD: 'ingestion-password',
 };
 
 describe('loadConfig', () => {
@@ -25,8 +26,15 @@ describe('loadConfig', () => {
         url: 'mqtts://localhost:8883',
         caFile: null,
         provisioner: { username: 'iot-provisioner', password: 'provisioner-password' },
+        ingestion: {
+          username: 'iot-backend',
+          password: 'ingestion-password',
+          clientId: null,
+          sessionExpirySeconds: 300,
+        },
         publicUrl: 'mqtts://localhost:8883',
       },
+      pulsar: { url: 'pulsar://localhost:6650', namespace: 'public/default' },
     });
   });
 
@@ -43,6 +51,34 @@ describe('loadConfig', () => {
       caFile: '/certs/ca.pem',
       publicUrl: 'mqtts://mqtt.example.com:8883',
     });
+  });
+
+  it('reads the event bus settings', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      PULSAR_URL: 'pulsar+ssl://pulsar.internal:6651',
+      PULSAR_NAMESPACE: 'iot/prod',
+    });
+
+    expect(config.pulsar).toEqual({
+      url: 'pulsar+ssl://pulsar.internal:6651',
+      namespace: 'iot/prod',
+    });
+  });
+
+  it('accepts only Pulsar URLs and tenant/namespace names', () => {
+    expect(() => loadConfig({ ...REQUIRED, PULSAR_URL: 'http://localhost:8080' })).toThrow(
+      /PULSAR_URL/,
+    );
+    expect(() => loadConfig({ ...REQUIRED, PULSAR_NAMESPACE: 'default' })).toThrow(
+      /PULSAR_NAMESPACE/,
+    );
+  });
+
+  it('gives ingestion a stable MQTT client id when one is set (persistent session)', () => {
+    const config = loadConfig({ ...REQUIRED, MQTT_INGESTION_CLIENT_ID: 'iot-ingestion-1' });
+
+    expect(config.mqtt.ingestion.clientId).toBe('iot-ingestion-1');
   });
 
   it('accepts only MQTT URLs for the broker', () => {
@@ -74,9 +110,12 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...REQUIRED, NODE_ENV: 'staging-ish' })).toThrow(/NODE_ENV/);
   });
 
-  it.each(['DATABASE_URL', 'JWT_SECRET', 'MQTT_PROVISIONER_PASSWORD'])('requires %s', (name) => {
-    expect(() => loadConfig({ ...REQUIRED, [name]: undefined })).toThrow(new RegExp(name));
-  });
+  it.each(['DATABASE_URL', 'JWT_SECRET', 'MQTT_PROVISIONER_PASSWORD', 'MQTT_INGESTION_PASSWORD'])(
+    'requires %s',
+    (name) => {
+      expect(() => loadConfig({ ...REQUIRED, [name]: undefined })).toThrow(new RegExp(name));
+    },
+  );
 
   it('rejects a JWT secret shorter than 32 characters', () => {
     expect(() => loadConfig({ ...REQUIRED, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);

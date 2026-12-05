@@ -35,6 +35,7 @@
     "graphql-ws": "6.4.3",
     "jose": "6.2.18",
     "mqtt": "5.16.1",
+    "pulsar-client": "1.18.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "ws": "8.23.1",

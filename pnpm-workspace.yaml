@@ -11,6 +11,7 @@ allowBuilds:
   argon2: false # loads its bundled prebuilt binary; no compile step needed
   '@prisma/engines': true # downloads the migration engine used by `prisma migrate`
   prisma: true
+  pulsar-client: true # fetches its prebuilt native binding (Pulsar C++ client)
   protobufjs: false
   cpu-features: false # optional ssh2 speed-up (testcontainers), not needed
   ssh2: false

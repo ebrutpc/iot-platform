@@ -8,9 +8,11 @@ import { GqlThrottlerGuard } from '../platform/throttling/gql-throttler.guard.js
 import { AuthPlatformModule } from '../platform/auth/auth-platform.module.js';
 import { AuthGuard } from '../platform/auth/auth.guard.js';
 import { DatabaseModule } from '../platform/database/database.module.js';
+import { PulsarModule } from '../platform/messaging/pulsar.module.js';
 import { isStrictRateLimited } from '../platform/throttling/strict-rate-limit.js';
 import { DeviceModule } from '../modules/device/index.js';
 import { IdentityModule } from '../modules/identity/index.js';
+import { IngestionModule } from '../modules/ingestion/index.js';
 
 /**
  * Composition root. Business modules are added here as they are built; this is
@@ -38,10 +40,12 @@ export class AppModule {
         GraphqlPlatformModule,
         AuthPlatformModule,
         DatabaseModule,
+        PulsarModule,
 
         // Business modules
         IdentityModule,
         DeviceModule,
+        IngestionModule,
       ],
       controllers: [HealthController],
       providers: [
