@@ -1,0 +1,24 @@
+{
+  "name": "@iot/device-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulated sensors: provisions devices through the GraphQL API, then publishes telemetry, heartbeats and a last will over MQTT/TLS.",
+  "type": "module",
+  "bin": {
+    "iot-simulator": "dist/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "mqtt": "5.16.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}
