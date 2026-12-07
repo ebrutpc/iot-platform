@@ -4,7 +4,7 @@ Multi-tenant IoT sensor platform: devices publish over **MQTT (TLS)**, readings 
 
 Built with NestJS 12 on Node's native HTTP adapter (`@nestjs/platform-node`). The code is a **modular monolith**: modules talk only through public ports and events, and the rules for that are checked in CI, so a module can later become its own service.
 
-Docs: [architecture](docs/architecture.md) · [API](docs/api.md) · [deployment](docs/deployment.md) ·
+Docs: [tour of the UIs](#a-tour-of-the-running-system) · [architecture](docs/architecture.md) · [API](docs/api.md) · [deployment](docs/deployment.md) ·
 [decisions (ADRs)](docs/adr/README.md) · [case study](docs/case-study.md)
 
 ## Quick start
@@ -44,6 +44,100 @@ mutation {
 
 In GraphiQL, put `{"Authorization": "Bearer <accessToken>"}` in the Headers tab. Machine
 clients can use an API key instead (`createApiKey`, then the `x-api-key` header).
+
+## A tour of the running system
+
+Start everything from [Quick start](#quick-start) including the optional part. With the simulator
+running, the platform has live data to show. Addresses:
+
+| What       | Where                           | Sign in                                                                |
+| ---------- | ------------------------------- | ---------------------------------------------------------------------- |
+| Dashboard  | <http://localhost:5173>         | any platform user, e.g. `admin@iot.local` / `BOOTSTRAP_ADMIN_PASSWORD` |
+| Grafana    | <http://localhost:3001>         | none (anonymous admin, local development only)                         |
+| Prometheus | <http://localhost:9090>         | none                                                                   |
+| GraphiQL   | <http://localhost:3000/graphql> | access token in the Headers tab                                        |
+
+### Dashboard
+
+The dashboard is a client of the same GraphQL API as any other: what a user sees there is
+exactly what their role and device permissions allow.
+
+**Devices**: every device the user may see, with its connectivity. The badges change live
+(subscription `deviceConnectivityChanged`) when a device goes online or offline; no reload needed.
+
+![Device list](docs/images/dashboard-devices.png)
+
+**Device page**: click a device. The tiles show the latest reading. _Live_ charts fill as
+readings arrive (subscription `telemetryReceived`, a rolling window of the last 120). _History_
+reads stored readings for the last hour (raw), 24 hours (per-minute averages) or 7 days
+(hourly averages). Gaps in the data are joined by a straight line.
+
+![Device page with live and historical readings](docs/images/dashboard-device.png)
+
+**Logs**: the operational log, newest first. Devices going online or offline (and why) and every
+rejected message with its reason. Click an entry to open its device. Every visit is recorded as
+`viewed_logs`, which is what the next page analyses.
+
+![Operational log](docs/images/dashboard-logs.png)
+
+**Analytics** (company and system admins only): when people look at the logs. Views per hour of
+the day, a weekday × hour heatmap, the forecast for tomorrow (an exponentially weighted average
+of the past days, hour by hour) with the busiest hours highlighted, and the most recent views.
+Hours are in the browser's time zone. The forecast only uses complete days, so on a fresh
+installation it fills in from the second day on.
+
+![Log-view analytics](docs/images/dashboard-analytics.png)
+
+Things to try:
+
+- Stop the simulator with Ctrl+C: its devices report `offline` themselves and the badges turn red
+  at once.
+- Kill it instead (`kill -9 <pid>`): the broker publishes each device's last will, with the same
+  result. Without a last will, a silent device turns offline after `DEVICE_OFFLINE_AFTER_SECONDS`.
+- Run the simulator with `--invalid-rate 0.2`: rejected messages appear in Logs with their reason.
+
+### Grafana
+
+Open **Dashboards → IoT Platform** (refreshes every 10 s):
+
+| Panel                                | Shows                                                                                    | Look for                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Devices online                       | devices currently ONLINE                                                                 | drops when devices disconnect                        |
+| Outbox backlog                       | connectivity events not yet published to Pulsar                                          | should stay at 0; growth means Pulsar is unreachable |
+| Ingested / s, Rejected / s           | MQTT messages accepted and refused                                                       | rejected rate vs. accepted rate                      |
+| MQTT messages by channel and outcome | telemetry, heartbeat and status, accepted or rejected                                    | which channel the traffic is on                      |
+| Rejections by reason                 | `MALFORMED_JSON`, `SCHEMA_VIOLATION`, `OUT_OF_RANGE`, `TIMESTAMP_IN_FUTURE`, …           | a misbehaving device or firmware                     |
+| Pulsar consumers: handled messages   | acks and nacks per subscription (`telemetry-writer`, `device-connectivity`, `audit-log`) | nacks mean redeliveries, and eventually dead letters |
+| Pulsar consumers: p95 handling time  | time to handle one message                                                               | database slowness                                    |
+| Event loop lag, Memory               | Node.js runtime health                                                                   | lag spikes, steady memory growth                     |
+
+![Grafana dashboard](docs/images/grafana-dashboard.png)
+
+**Traces**: go to **Explore**, pick **Tempo**, choose _Search_ and set the span name to
+`ingest telemetry` (or use TraceQL: `{name="ingest telemetry"}`), then open a trace. It follows
+one reading across the system: received from MQTT (`ingest telemetry`), sent to Pulsar
+(`publish telemetry.raw.v1`), consumed (`process telemetry.raw.v1`) and stored
+(`prisma:client:operation` and the SQL beneath it). The trace context travels inside the MQTT and
+Pulsar messages, which is what links the spans. Log lines carry the same `trace_id`.
+
+![A reading's trace in Tempo](docs/images/grafana-trace.png)
+
+### Prometheus
+
+Prometheus scrapes `GET /metrics` on the API every few seconds. Grafana reads from it, but its own
+UI is handy for ad-hoc questions. Open **Query**, paste an expression, choose **Graph**:
+
+| Question                                  | Expression                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Messages per second by outcome and reason | `sum by (outcome, reason) (rate(iot_ingested_messages_total[1m]))`                                                                                     |
+| Share of telemetry rejected               | `sum(rate(iot_ingested_messages_total{channel="telemetry",outcome="rejected"}[5m])) / sum(rate(iot_ingested_messages_total{channel="telemetry"}[5m]))` |
+| Redeliveries per subscription             | `sum by (subscription) (rate(iot_messages_processed_total{outcome="nack"}[5m]))`                                                                       |
+| p95 handling time                         | `histogram_quantile(0.95, sum by (le, subscription) (rate(iot_message_processing_seconds_bucket[5m])))`                                                |
+| Devices online                            | `iot_devices_online`                                                                                                                                   |
+
+**Status → Targets** shows whether the API is being scraped (`iot-api`, state UP).
+
+![Prometheus query](docs/images/prometheus-query.png)
 
 ## What is implemented
 
