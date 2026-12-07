@@ -95,6 +95,15 @@ export class MqttDeviceSubscriber implements OnApplicationBootstrap, OnModuleDes
     });
     this.client = client;
 
+    // mqtt.js calls customHandleAcks only for QoS 1/2. QoS 0 messages (devices
+    // may send heartbeats fire-and-forget) only raise "message"; there is no
+    // acknowledgement to hold back, so they are handled once, best effort.
+    client.on('message', (topic, payload, packet) => {
+      if (packet.qos !== 0) return; // already handled through customHandleAcks
+      this.handle({ topic, payload }, packet.properties?.userProperties ?? {}).catch(
+        () => undefined,
+      );
+    });
     client.on('error', (error) => this.logger.warn(`MQTT: ${error.message}`));
     return new Promise((resolve, reject) => {
       client.on('connect', () => {

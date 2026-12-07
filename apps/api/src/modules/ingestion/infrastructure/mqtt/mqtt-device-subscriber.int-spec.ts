@@ -213,6 +213,18 @@ describe('MqttDeviceSubscriber (real Mosquitto)', () => {
     expect(b.calls.length).toBeGreaterThan(0);
   });
 
+  it('also takes QoS 0 messages (fire-and-forget heartbeats), once each', async () => {
+    const zero = ingestion();
+    await subscriber(zero, 'iot-ingestion-qos0');
+
+    await device.publishAsync('t/tenant-1/d/temp_sensor_01/heartbeat', '', { qos: 0 });
+    await publish(device, TOPIC, '{"n":"q1"}');
+
+    await vi.waitFor(() => expect(zero.calls).toHaveLength(2));
+    await settle();
+    expect(zero.calls.map((c) => c.topic.split('/').pop())).toEqual(['heartbeat', 'telemetry']);
+  });
+
   it('receives telemetry, heartbeats and status messages, nothing else', async () => {
     const only = ingestion();
     await subscriber(only, 'iot-ingestion-filter');
