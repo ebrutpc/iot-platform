@@ -51,6 +51,11 @@ const envSchema = z
     // more often than that); the sweep that checks for such devices runs this often.
     DEVICE_OFFLINE_AFTER_SECONDS: z.coerce.number().int().positive().default(90),
     DEVICE_OFFLINE_SWEEP_SECONDS: z.coerce.number().int().positive().default(15),
+
+    // Observability: JSON logs on stdout; traces to an OpenTelemetry collector when set.
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    OTEL_SERVICE_NAME: z.string().min(1).default('iot-api'),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.BOOTSTRAP_ADMIN_EMAIL) !== Boolean(env.BOOTSTRAP_ADMIN_PASSWORD)) {
@@ -95,6 +100,12 @@ export interface AppConfig {
   };
   readonly pulsar: { readonly url: string; readonly namespace: string };
   readonly connectivity: { readonly offlineAfterMs: number; readonly sweepIntervalMs: number };
+  readonly observability: {
+    readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
+    readonly serviceName: string;
+    /** OTLP/HTTP collector; null: spans are not exported. */
+    readonly otlpEndpoint: string | null;
+  };
 }
 
 /** DI token for the validated configuration. */
@@ -148,6 +159,11 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     connectivity: {
       offlineAfterMs: e.DEVICE_OFFLINE_AFTER_SECONDS * 1000,
       sweepIntervalMs: e.DEVICE_OFFLINE_SWEEP_SECONDS * 1000,
+    },
+    observability: {
+      logLevel: e.LOG_LEVEL,
+      serviceName: e.OTEL_SERVICE_NAME,
+      otlpEndpoint: e.OTEL_EXPORTER_OTLP_ENDPOINT ?? null,
     },
   };
 }

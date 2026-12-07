@@ -3,7 +3,9 @@ import {
   type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
+import { SpanKind } from '@opentelemetry/api';
 import Pulsar from 'pulsar-client';
+import { extractTraceContext, withSpan } from '../observability/tracing.js';
 import { retryUntilStopped } from '../../shared/resilience/retry.js';
 import type { MessageHandler } from './pulsar-consumer.js';
 
@@ -82,10 +84,19 @@ export class PulsarTailReader implements OnApplicationBootstrap, BeforeApplicati
 
   private enqueue(message: Pulsar.Message): void {
     if (this.stopping.signal.aborted) return;
+    const topic = this.topic.split('/').pop()!;
+    const traced = () =>
+      withSpan(
+        `relay ${topic}`,
+        {
+          kind: SpanKind.CONSUMER,
+          parent: extractTraceContext({ ...message.getProperties() }),
+          attributes: { 'messaging.system': 'pulsar', 'messaging.destination.name': topic },
+        },
+        () => this.handler(message),
+      );
     this.handled = this.handled.then(() =>
-      this.handler(message).catch((error: unknown) =>
-        this.logger.warn(`Skipped a message: ${String(error)}`),
-      ),
+      traced().catch((error: unknown) => this.logger.warn(`Skipped a message: ${String(error)}`)),
     );
   }
 }

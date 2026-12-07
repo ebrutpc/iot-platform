@@ -3,8 +3,11 @@ import {
   type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
+import { SpanKind } from '@opentelemetry/api';
 import type Pulsar from 'pulsar-client';
 import { retryUntilStopped } from '../../shared/resilience/retry.js';
+import { messageProcessingSeconds, messagesProcessed } from '../observability/metrics.js';
+import { extractTraceContext, withSpan } from '../observability/tracing.js';
 
 export interface PulsarConsumerOptions {
   /** Full topic name (persistent://tenant/namespace/topic). */
@@ -109,10 +112,14 @@ export class PulsarConsumer implements OnApplicationBootstrap, BeforeApplication
     while (!this.stopping.signal.aborted) {
       const message = await consumer.receive(RECEIVE_TIMEOUT_MS).catch(() => null);
       if (!message) continue; // timed out: check whether to stop, then wait again
+      const { subscription } = this.options;
+      const timer = messageProcessingSeconds.startTimer({ subscription });
       try {
-        await this.handler(message);
+        await this.handleTraced(message);
         await consumer.acknowledge(message);
+        messagesProcessed.inc({ subscription, outcome: 'ack' });
       } catch (error) {
+        messagesProcessed.inc({ subscription, outcome: 'nack' });
         const delivery = message.getRedeliveryCount() + 1;
         const next =
           delivery > this.options.maxRedeliveries
@@ -120,7 +127,28 @@ export class PulsarConsumer implements OnApplicationBootstrap, BeforeApplication
             : 'it will be redelivered';
         this.logger.warn(`Handling failed (delivery ${delivery}), ${next}: ${String(error)}`);
         consumer.negativeAcknowledge(message);
+      } finally {
+        timer();
       }
     }
+  }
+
+  /** The handler in a consumer span continuing the trace the message carries. */
+  private handleTraced(message: Pulsar.Message): Promise<void> {
+    const topic = this.options.topic.split('/').pop()!;
+    return withSpan(
+      `process ${topic}`,
+      {
+        kind: SpanKind.CONSUMER,
+        parent: extractTraceContext({ ...message.getProperties() }),
+        attributes: {
+          'messaging.system': 'pulsar',
+          'messaging.destination.name': topic,
+          'messaging.consumer.group.name': this.options.subscription,
+          'messaging.pulsar.redelivery_count': message.getRedeliveryCount(),
+        },
+      },
+      () => this.handler(message),
+    );
   }
 }

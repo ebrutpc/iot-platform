@@ -1,7 +1,10 @@
+import { SpanKind } from '@opentelemetry/api';
 import { Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import mqtt, { type MqttClient } from 'mqtt';
+import mqtt, { type IPublishPacket, type MqttClient } from 'mqtt';
+import { ingestedMessages } from './ingestion-metrics.js';
 import type { InboundMessage } from '../../application/ports.js';
 import type { MessageIngestion } from './device-message-router.js';
+import { extractTraceContext, withSpan } from '../../../../platform/observability/tracing.js';
 import { retryUntilStopped } from '../../../../shared/resilience/retry.js';
 
 /**
@@ -79,8 +82,11 @@ export class MqttDeviceSubscriber implements OnApplicationBootstrap, OnModuleDes
       reconnectPeriod: 2_000,
       connectTimeout: 10_000,
       resubscribe: false,
-      customHandleAcks: (topic, payload, _packet, ack) => {
-        this.handle({ topic, payload }).then(
+      customHandleAcks: (topic, payload, packet, ack) => {
+        this.handle(
+          { topic, payload },
+          (packet as IPublishPacket).properties?.userProperties ?? {},
+        ).then(
           () => ack(0),
           // Stopped while retrying: leave it unacknowledged, the broker keeps it.
           () => undefined,
@@ -114,7 +120,30 @@ export class MqttDeviceSubscriber implements OnApplicationBootstrap, OnModuleDes
     this.client = null;
   }
 
-  private async handle(message: InboundMessage): Promise<void> {
+  /**
+   * Ingests one message in a span; a device (or gateway) that sends a W3C
+   * `traceparent` user property (MQTT 5) has its trace continued.
+   */
+  private handle(
+    message: InboundMessage,
+    userProperties: Readonly<Record<string, string | string[]>>,
+  ): Promise<void> {
+    const channel = message.topic.split('/').pop() ?? 'unknown';
+    const headers = Object.fromEntries(
+      Object.entries(userProperties).map(([name, value]) => [name, [value].flat()[0]]),
+    );
+    return withSpan(
+      `ingest ${channel}`,
+      {
+        kind: SpanKind.CONSUMER,
+        parent: extractTraceContext(headers),
+        attributes: { 'messaging.system': 'mqtt', 'messaging.destination.name': message.topic },
+      },
+      () => this.ingest(message, channel),
+    );
+  }
+
+  private async ingest(message: InboundMessage, channel: string): Promise<void> {
     const outcome = await retryUntilStopped(() => this.ingestion.execute(message), {
       delaysMs: this.options.retryDelaysMs ?? [100, 500, 1_000, 5_000, 15_000],
       signal: this.stopping.signal,
@@ -122,6 +151,11 @@ export class MqttDeviceSubscriber implements OnApplicationBootstrap, OnModuleDes
         this.logger.warn(
           `Could not forward message from ${message.topic} (attempt ${attempt}, retrying in ${delayMs} ms): ${String(error)}`,
         ),
+    });
+    ingestedMessages.inc({
+      channel,
+      outcome: outcome.status,
+      reason: outcome.status === 'rejected' ? outcome.reason : '',
     });
     if (outcome.status === 'rejected') {
       this.logger.warn(

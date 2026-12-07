@@ -1,3 +1,5 @@
+import { context, trace } from '@opentelemetry/api';
+import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import type { MqttClient } from 'mqtt';
 import type { StartedTestContainer } from 'testcontainers';
 import {
@@ -7,8 +9,11 @@ import {
   publish,
   startMosquitto,
 } from '../../../../../test/support/mosquitto.js';
+import { metricsRegistry } from '../../../../platform/observability/metrics.js';
+import { setupTracing, type Tracing } from '../../../../platform/observability/tracing.js';
 import type { InboundMessage } from '../../application/ports.js';
 import type { IngestionOutcome } from '../../application/support/ingestion-outcome.js';
+import type { MessageIngestion } from './device-message-router.js';
 import { MqttDeviceSubscriber } from './mqtt-device-subscriber.js';
 
 const INGESTION = { username: 'iot-backend', password: 'ingestion-test-pw' };
@@ -39,7 +44,7 @@ describe('MqttDeviceSubscriber (real Mosquitto)', () => {
   const sessions = new Set<string>();
 
   async function subscriber(
-    ingest: ReturnType<typeof ingestion>,
+    ingest: MessageIngestion,
     clientId = 'iot-ingestion-test',
   ): Promise<MqttDeviceSubscriber> {
     const instance = new MqttDeviceSubscriber(
@@ -77,6 +82,75 @@ describe('MqttDeviceSubscriber (real Mosquitto)', () => {
   afterAll(async () => {
     await device?.endAsync(true);
     await broker?.container.stop();
+  });
+
+  describe('observability', () => {
+    const spans = new InMemorySpanExporter();
+    let tracing: Tracing;
+
+    beforeAll(() => {
+      tracing = setupTracing({ serviceName: 'test', exporter: spans });
+    });
+
+    afterAll(async () => {
+      await tracing.shutdown();
+    });
+
+    it("ingests in a span that continues a device's trace (MQTT 5 user property traceparent)", async () => {
+      const traceId = '0af7651916cd43dd8448eb211c80319c';
+      let activeTraceId: string | undefined;
+      await subscriber({
+        execute: () => {
+          activeTraceId = trace.getSpan(context.active())?.spanContext().traceId;
+          return Promise.resolve(ACCEPTED);
+        },
+      });
+
+      await new Promise<void>((resolve, reject) =>
+        device.publish(
+          TOPIC,
+          '{}',
+          {
+            qos: 1,
+            properties: { userProperties: { traceparent: `00-${traceId}-b7ad6b7169203331-01` } },
+          },
+          (error) => (error ? reject(error) : resolve()),
+        ),
+      );
+
+      await vi.waitFor(() => expect(activeTraceId).toBe(traceId));
+      expect(
+        spans.getFinishedSpans().find((s) => s.spanContext().traceId === traceId),
+      ).toMatchObject({
+        name: 'ingest telemetry',
+        attributes: { 'messaging.system': 'mqtt', 'messaging.destination.name': TOPIC },
+      });
+    });
+
+    it('counts ingested messages by channel, outcome and reason', async () => {
+      const counted = async (labels: Record<string, string>) => {
+        const metric = await metricsRegistry.getSingleMetric('iot_ingested_messages_total')!.get();
+        return (
+          metric.values.find((v) => Object.entries(labels).every(([k, val]) => v.labels[k] === val))
+            ?.value ?? 0
+        );
+      };
+      const rejected = { channel: 'telemetry', outcome: 'rejected', reason: 'OUT_OF_RANGE' };
+      const before = await counted(rejected);
+      await subscriber({
+        execute: () =>
+          Promise.resolve({
+            status: 'rejected',
+            eventId: 'e-2',
+            reason: 'OUT_OF_RANGE',
+            detail: 'hot',
+          }),
+      });
+
+      await publish(device, TOPIC, '{"temperature":999}');
+
+      await vi.waitFor(async () => expect(await counted(rejected)).toBe(before + 1));
+    });
   });
 
   it('hands each telemetry message to ingestion and acknowledges it once handled', async () => {

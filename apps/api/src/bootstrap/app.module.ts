@@ -9,6 +9,7 @@ import { AuthPlatformModule } from '../platform/auth/auth-platform.module.js';
 import { AuthGuard } from '../platform/auth/auth.guard.js';
 import { DatabaseModule } from '../platform/database/database.module.js';
 import { PulsarModule } from '../platform/messaging/pulsar.module.js';
+import { ObservabilityModule } from '../platform/observability/observability.module.js';
 import { isStrictRateLimited } from '../platform/throttling/strict-rate-limit.js';
 import { AuditModule } from '../modules/audit/index.js';
 import { DeviceModule } from '../modules/device/index.js';
@@ -40,6 +41,8 @@ export class AppModule {
             },
           ],
         }),
+        // First: tracing is set up before the modules that create spans start.
+        ObservabilityModule,
         GraphqlPlatformModule,
         AuthPlatformModule,
         DatabaseModule,

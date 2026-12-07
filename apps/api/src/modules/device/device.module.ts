@@ -33,6 +33,7 @@ import { RegisterDevice } from './application/use-cases/register-device.js';
 import { SetDevicePermissions } from './application/use-cases/set-device-permissions.js';
 import { MosquittoDynsecCredentials } from './infrastructure/broker/mosquitto-dynsec-credentials.js';
 import { IdentityLookupAdapter } from './infrastructure/identity-lookup.adapter.js';
+import { registerDeviceGauges } from './infrastructure/metrics/device-gauges.js';
 import { presenceEventHandler } from './infrastructure/messaging/presence-event-handler.js';
 import {
   DEVICE_OUTBOX_TABLE,
@@ -45,6 +46,7 @@ import { DeviceResolver } from './presentation/graphql/device.resolver.js';
 export const PRESENCE_CONSUMER = Symbol('PresenceConsumer');
 export const OFFLINE_SWEEP = Symbol('OfflineSweep');
 export const DEVICE_OUTBOX_RELAY = Symbol('DeviceOutboxRelay');
+const DEVICE_GAUGES = Symbol('DeviceGauges');
 
 /** Key_Shared by sensor, so one device's heartbeats and last will stay in order. */
 const PRESENCE_SUBSCRIPTION = 'device-connectivity';
@@ -114,6 +116,7 @@ const OUTBOX_RELAY_INTERVAL_MS = 1_000;
           detect.execute(),
         ),
     },
+    { provide: DEVICE_GAUGES, inject: [PrismaService], useFactory: registerDeviceGauges },
     {
       provide: DEVICE_OUTBOX_RELAY,
       inject: [PrismaService, PULSAR_PUBLISHER],

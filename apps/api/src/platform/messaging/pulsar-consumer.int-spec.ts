@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type Pulsar from 'pulsar-client';
 import { inject } from 'vitest';
+import { context, trace } from '@opentelemetry/api';
+import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { listen, testPulsarClient } from '../../../test/support/pulsar.js';
+import { metricsRegistry } from '../observability/metrics.js';
+import { setupTracing, type Tracing } from '../observability/tracing.js';
 import { PulsarConsumer, type PulsarConsumerOptions } from './pulsar-consumer.js';
 
 describe('PulsarConsumer (real Pulsar)', () => {
@@ -19,8 +23,12 @@ describe('PulsarConsumer (real Pulsar)', () => {
     return instance;
   }
 
+  const spans = new InMemorySpanExporter();
+  let tracing: Tracing;
+
   beforeAll(() => {
     client = testPulsarClient(pulsarUrl);
+    tracing = setupTracing({ serviceName: 'test', exporter: spans });
   });
 
   beforeEach(async () => {
@@ -42,6 +50,49 @@ describe('PulsarConsumer (real Pulsar)', () => {
 
   afterAll(async () => {
     await client.close();
+    await tracing.shutdown();
+  });
+
+  it("continues the producer's trace (traceparent property) in a consumer span", async () => {
+    const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+    let activeTraceId: string | undefined;
+    await consumer(() => {
+      activeTraceId = trace.getSpan(context.active())?.spanContext().traceId;
+      return Promise.resolve();
+    }).start();
+
+    await producer.send({
+      data: Buffer.from('traced'),
+      properties: { traceparent: `00-${traceId}-00f067aa0ba902b7-01` },
+    });
+
+    await vi.waitFor(() => expect(activeTraceId).toBe(traceId));
+    const span = spans.getFinishedSpans().find((s) => s.spanContext().traceId === traceId);
+    expect(span).toMatchObject({
+      name: expect.stringMatching(/^process consumer-test-/),
+      attributes: { 'messaging.system': 'pulsar', 'messaging.consumer.group.name': 'test-writer' },
+    });
+  });
+
+  it('counts handled messages per subscription and outcome', async () => {
+    const counted = async (outcome: string) => {
+      const metric = await metricsRegistry.getSingleMetric('iot_messages_processed_total')!.get();
+      return (
+        metric.values.find(
+          (v) => v.labels.subscription === 'test-writer' && v.labels.outcome === outcome,
+        )?.value ?? 0
+      );
+    };
+    const [ackedBefore, nackedBefore] = [await counted('ack'), await counted('nack')];
+    let calls = 0;
+    await consumer(() =>
+      ++calls === 1 ? Promise.reject(new Error('once')) : Promise.resolve(),
+    ).start();
+
+    await send('counted');
+
+    await vi.waitFor(async () => expect(await counted('ack')).toBe(ackedBefore + 1));
+    expect(await counted('nack')).toBe(nackedBefore + 1);
   });
 
   it('hands each message to the handler and acknowledges it', async () => {

@@ -4,7 +4,9 @@
   "description": "Multi-tenant IoT sensor platform: MQTT ingestion, Apache Pulsar, TimescaleDB, GraphQL API. Modular monolith designed for microservice extraction.",
   "license": "MIT",
   "packageManager": "pnpm@12.26.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "pnpm -r build",
     "test": "pnpm -r test",
@@ -12,7 +14,8 @@
     "lint": "pnpm -r lint",
     "lint:arch": "pnpm -r lint:arch",
     "typecheck": "pnpm -r typecheck",
-    "format": "prettier --write \"**/*.{ts,json,md,yml,yaml}\""
+    "format": "prettier --write \"**/*.{ts,json,md,yml,yaml}\"",
+    "simulate": "pnpm --filter @iot/device-simulator start"
   },
   "devDependencies": {
     "prettier": "3.10.2"

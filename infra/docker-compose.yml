@@ -2,6 +2,8 @@
 #   ./infra/mosquitto/setup.sh            (once: TLS certificates + broker users)
 #   docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
 # Host ports can be changed in infra/.env (POSTGRES_HOST_PORT, REDIS_HOST_PORT, ...).
+# Observability (OpenTelemetry collector, Tempo, Prometheus, Grafana on :3001):
+#   docker compose -f infra/docker-compose.yml --env-file infra/.env --profile observability up -d
 name: iot-platform
 
 services:
@@ -71,9 +73,54 @@ services:
       retries: 30
       start_period: 30s
 
+  # --- Observability (profile: observability) ---------------------------------
+  otel-collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ['--config=/etc/otelcol/config.yaml']
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - '127.0.0.1:${OTLP_HTTP_HOST_PORT:-4318}:4318' # the API sends spans here
+    depends_on: [tempo]
+
+  tempo:
+    profiles: [observability]
+    image: grafana/tempo:2.10.10
+    command: ['-config.file=/etc/tempo.yaml']
+    user: root # writes to the named volume
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.16.0
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - '127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway' # the API runs on the host
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true' # local development only
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - '127.0.0.1:${GRAFANA_HOST_PORT:-3001}:3000'
+    depends_on: [prometheus, tempo]
+
 volumes:
   timescale-data:
   redis-data:
   mosquitto-data:
     name: iot-platform-mosquitto-data # setup.sh writes the broker's client config here
   pulsar-data:
+  tempo-data:

@@ -36,7 +36,24 @@ describe('loadConfig', () => {
       },
       pulsar: { url: 'pulsar://localhost:6650', namespace: 'public/default' },
       connectivity: { offlineAfterMs: 90_000, sweepIntervalMs: 15_000 },
+      observability: { logLevel: 'info', serviceName: 'iot-api', otlpEndpoint: null },
     });
+  });
+
+  it('reads the log level and where traces go', () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      LOG_LEVEL: 'debug',
+      OTEL_SERVICE_NAME: 'iot-api-eu',
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318',
+    });
+
+    expect(config.observability).toEqual({
+      logLevel: 'debug',
+      serviceName: 'iot-api-eu',
+      otlpEndpoint: 'http://otel-collector:4318',
+    });
+    expect(() => loadConfig({ ...REQUIRED, LOG_LEVEL: 'loud' })).toThrow(/LOG_LEVEL/);
   });
 
   it('reads when a silent device counts as offline and how often that is checked', () => {

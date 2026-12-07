@@ -1,5 +1,7 @@
 import type { BeforeApplicationShutdown } from '@nestjs/common';
+import { SpanKind } from '@opentelemetry/api';
 import type Pulsar from 'pulsar-client';
+import { injectTraceContext, withSpan } from '../observability/tracing.js';
 import { pulsarTopic } from './pulsar-topic.js';
 
 export interface OutgoingEvent {
@@ -27,13 +29,21 @@ export class PulsarPublisher implements BeforeApplicationShutdown {
   ) {}
 
   /** `topic` is the short name (e.g. telemetry.raw.v1); it is also the eventType property. */
-  async publish(topic: string, { key, event, eventTime }: OutgoingEvent): Promise<void> {
-    const producer = await this.producer(topic);
-    await producer.send({
-      data: Buffer.from(JSON.stringify(event)),
-      partitionKey: key,
-      eventTimestamp: eventTime.getTime(),
-      properties: { eventId: event.eventId, eventType: topic },
+  publish(topic: string, { key, event, eventTime }: OutgoingEvent): Promise<void> {
+    const attributes = {
+      'messaging.system': 'pulsar',
+      'messaging.destination.name': topic,
+      'messaging.message.id': event.eventId,
+    };
+    return withSpan(`publish ${topic}`, { kind: SpanKind.PRODUCER, attributes }, async () => {
+      const producer = await this.producer(topic);
+      await producer.send({
+        data: Buffer.from(JSON.stringify(event)),
+        partitionKey: key,
+        eventTimestamp: eventTime.getTime(),
+        // The trace travels with the message (W3C traceparent), so consumers continue it.
+        properties: { ...injectTraceContext(), eventId: event.eventId, eventType: topic },
+      });
     });
   }
 
