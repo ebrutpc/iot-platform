@@ -80,6 +80,14 @@ export class PrismaDeviceRepository implements DeviceRepository {
     return row ? toDomain(row) : null;
   }
 
+  async listIdsPermittedTo(userId: string): Promise<string[]> {
+    const rows = await this.prisma.devicePermission.findMany({
+      where: { userId },
+      select: { deviceId: true },
+    });
+    return rows.map((r) => r.deviceId);
+  }
+
   async list(scope: DeviceListScope, page: PageRequest) {
     const rows = await this.prisma.device.findMany({
       where: {

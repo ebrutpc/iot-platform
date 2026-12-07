@@ -46,11 +46,20 @@ export function assertPageSize(first: number): void {
 
 /** Builds a page from up to `first + 1` rows (the extra row only signals that more exist). */
 export function toPage<T extends CursorPosition>(rows: T[], first: number): Page<T> {
+  return toPageBy(rows, first, (row) => row);
+}
+
+/** Like toPage, for rows whose position is not (createdAt, id), e.g. (occurredAt, id). */
+export function toPageBy<T>(
+  rows: T[],
+  first: number,
+  position: (row: T) => CursorPosition,
+): Page<T> {
   const items = rows.slice(0, first);
   const last = items.at(-1);
   return {
     items,
-    endCursor: last ? encodeCursor(last) : null,
+    endCursor: last ? encodeCursor(position(last)) : null,
     hasNextPage: rows.length > first,
   };
 }

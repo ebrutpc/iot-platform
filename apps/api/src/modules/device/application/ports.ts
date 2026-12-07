@@ -14,6 +14,8 @@ export interface DeviceRepository {
   findById(id: string): Promise<Device | null>;
   findBySensorId(sensorId: string): Promise<Device | null>;
   list(scope: DeviceListScope, page: PageRequest): Promise<Page<Device>>;
+  /** Ids of the devices the user was explicitly given access to. */
+  listIdsPermittedTo(userId: string): Promise<string[]>;
 }
 
 /**

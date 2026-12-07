@@ -1,5 +1,5 @@
 import { ValidationError } from '../errors/domain-error.js';
-import { assertPageSize, decodeCursor, encodeCursor, isAfter, toPage } from './page.js';
+import { assertPageSize, decodeCursor, encodeCursor, isAfter, toPage, toPageBy } from './page.js';
 
 const at = (iso: string, id: string) => ({ createdAt: new Date(iso), id });
 
@@ -42,5 +42,18 @@ describe('cursor pagination', () => {
 
   it.each([0, -1, 101, 1.5])('rejects page size %s', (first) => {
     expect(() => assertPageSize(first)).toThrow(ValidationError);
+  });
+
+  it('builds pages of rows positioned by other fields (toPageBy)', () => {
+    const rows = [
+      { occurredAt: new Date('2026-12-05T10:00:00Z'), id: 'b' },
+      { occurredAt: new Date('2026-12-05T09:00:00Z'), id: 'a' },
+    ];
+
+    const page = toPageBy(rows, 1, (r) => ({ createdAt: r.occurredAt, id: r.id }));
+
+    expect(page.items).toEqual([rows[0]]);
+    expect(page.hasNextPage).toBe(true);
+    expect(decodeCursor(page.endCursor!)).toEqual({ createdAt: rows[0]!.occurredAt, id: 'b' });
   });
 });

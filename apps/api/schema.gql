@@ -151,6 +151,69 @@ type LiveReading {
   temperature: Float!
 }
 
+type LogEntry {
+  deviceId: ID
+  id: ID!
+  kind: LogKind!
+  level: LogLevel!
+  message: String!
+  occurredAt: DateTime!
+
+  """Null when no tenant could be determined."""
+  tenantId: ID
+}
+
+type LogEntryConnection {
+  nodes: [LogEntry!]!
+  pageInfo: PageInfo!
+}
+
+enum LogKind {
+  DEVICE_OFFLINE
+  DEVICE_ONLINE
+  TELEMETRY_REJECTED
+}
+
+enum LogLevel {
+  INFO
+  WARN
+}
+
+"""A user looked at the logs."""
+type LogView {
+  action: String!
+  timestamp: DateTime!
+  userId: ID!
+}
+
+"""When users look at the logs."""
+type LogViewAnalytics {
+  """Expected views per hour tomorrow."""
+  forecast: [Float!]!
+
+  """First analysed day (YYYY-MM-DD, in timeZone)."""
+  from: String!
+
+  """Views per weekday (index 0 = Monday) and hour."""
+  heatmap: [[Int!]!]!
+
+  """Views per hour of the day (index = hour)."""
+  hourly: [Int!]!
+
+  """Busiest expected hours tomorrow, busiest first."""
+  peakHours: [Int!]!
+  timeZone: String!
+
+  """Last analysed day: today (not used for the forecast)."""
+  to: String!
+  totalViews: Int!
+}
+
+type LogViewConnection {
+  nodes: [LogView!]!
+  pageInfo: PageInfo!
+}
+
 input LoginInput {
   email: String!
   password: String!
@@ -202,6 +265,47 @@ type Query {
     """1-100"""
     first: Int! = 20
   ): DeviceConnection!
+
+  """
+  When users look at the logs, and the busiest hours expected tomorrow (admins).
+  """
+  logViewAnalytics(
+    """
+    Complete days before today to include (1-90); today is always included.
+    """
+    days: Int! = 28
+
+    """System admins only; others always get their own tenant."""
+    tenantId: ID
+
+    """IANA time zone, e.g. Europe/Istanbul."""
+    timeZone: String! = "UTC"
+  ): LogViewAnalytics!
+
+  """Who looked at the logs and when (admins)."""
+  logViews(
+    after: String
+
+    """1-100"""
+    first: Int! = 20
+
+    """System admins only; others always get their own tenant."""
+    tenantId: ID
+  ): LogViewConnection!
+
+  """
+  The operational log, newest first. Every call is recorded as "viewed_logs".
+  """
+  logs(
+    after: String
+    deviceId: ID
+
+    """1-100"""
+    first: Int! = 20
+
+    """System admins only; others always get their own tenant."""
+    tenantId: ID
+  ): LogEntryConnection!
 
   """The signed-in user."""
   me: User!

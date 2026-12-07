@@ -10,6 +10,7 @@ import { AuthGuard } from '../platform/auth/auth.guard.js';
 import { DatabaseModule } from '../platform/database/database.module.js';
 import { PulsarModule } from '../platform/messaging/pulsar.module.js';
 import { isStrictRateLimited } from '../platform/throttling/strict-rate-limit.js';
+import { AuditModule } from '../modules/audit/index.js';
 import { DeviceModule } from '../modules/device/index.js';
 import { IdentityModule } from '../modules/identity/index.js';
 import { IngestionModule } from '../modules/ingestion/index.js';
@@ -50,6 +51,7 @@ export class AppModule {
         IngestionModule,
         TelemetryModule,
         RealtimeModule,
+        AuditModule,
       ],
       controllers: [HealthController],
       providers: [

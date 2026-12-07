@@ -29,6 +29,11 @@ export class DeviceFacade {
     };
   }
 
+  /** Devices a user was given access to (company admins see their whole tenant instead). */
+  permittedDeviceIds(userId: string): Promise<string[]> {
+    return this.devices.listIdsPermittedTo(userId);
+  }
+
   async canView(principal: Principal, deviceId: string): Promise<boolean> {
     const device = await this.devices.findById(deviceId);
     return device !== null && DeviceAccessPolicy.canView(principal, device);

@@ -53,6 +53,11 @@ export class InMemoryDeviceRepository implements DeviceRepository {
       .map(copy);
     return Promise.resolve(toPage(rows.slice(0, page.first + 1), page.first));
   }
+  listIdsPermittedTo(userId: string) {
+    return Promise.resolve(
+      [...this.rows.values()].filter((d) => d.permittedUserIds.includes(userId)).map((d) => d.id),
+    );
+  }
 }
 
 /** Records what the broker was told, keyed by sensor id. */

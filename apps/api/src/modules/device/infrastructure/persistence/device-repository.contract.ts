@@ -88,5 +88,17 @@ export function describeDeviceRepository(name: string, setup: () => Promise<Devi
       expect(secondPage.items).toHaveLength(1);
       expect(secondPage.hasNextPage).toBe(false);
     });
+
+    it('lists the ids of the devices a user was given access to', async () => {
+      const a1 = device(TENANT_A, 'p_1');
+      const a2 = device(TENANT_A, 'p_2');
+      a1.setPermittedUsers([USER_1, USER_2]);
+      a2.setPermittedUsers([USER_2]);
+      for (const d of [a1, a2]) await repo.save(d);
+
+      expect(await repo.listIdsPermittedTo(USER_1)).toEqual([a1.id]);
+      expect((await repo.listIdsPermittedTo(USER_2)).sort()).toEqual([a1.id, a2.id].sort());
+      expect(await repo.listIdsPermittedTo('00000000-0000-4000-8000-000000000009')).toEqual([]);
+    });
   });
 }

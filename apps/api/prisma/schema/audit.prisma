@@ -1,0 +1,51 @@
+// Audit module: the operational log (built from other modules' events) and
+// who looked at it. Postgres schema "audit"; tenant, device and user ids are
+// values only (no foreign keys across modules).
+
+enum LogLevel {
+  INFO
+  WARN
+
+  @@schema("audit")
+}
+
+enum LogKind {
+  DEVICE_ONLINE
+  DEVICE_OFFLINE
+  TELEMETRY_REJECTED
+
+  @@schema("audit")
+}
+
+model LogEntry {
+  /// The id of the event the entry was built from: a redelivered event is stored once.
+  id         String   @id @db.Uuid
+  tenantId   String?  @map("tenant_id") @db.Uuid
+  deviceId   String?  @map("device_id") @db.Uuid
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  level      LogLevel
+  kind       LogKind
+  message    String
+  details    Json
+
+  @@index([tenantId, occurredAt, id])
+  @@index([deviceId, occurredAt])
+  @@index([occurredAt, id])
+  @@map("logs")
+  @@schema("audit")
+}
+
+/// The case's record of a log view: user_id, timestamp, action ("viewed_logs").
+model UserActivity {
+  id         String   @id @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  /// Null for system admins, so tenant reviews never show them.
+  tenantId   String?  @map("tenant_id") @db.Uuid
+  action     String
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+
+  @@index([tenantId, occurredAt])
+  @@index([occurredAt])
+  @@map("user_activity")
+  @@schema("audit")
+}
