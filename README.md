@@ -1,4 +1,4 @@
-# IoT Platform Backend
+# IoT Platform
 
 Multi-tenant IoT sensor platform: devices publish over **MQTT (TLS)**, readings flow through **Apache Pulsar** into **TimescaleDB**, and clients use a **GraphQL** API with live **subscriptions**.
 
